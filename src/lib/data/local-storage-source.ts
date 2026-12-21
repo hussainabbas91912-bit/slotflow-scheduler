@@ -1,7 +1,7 @@
 import type { AppData, Booking, EventType } from "@/types";
 import { uid } from "@/lib/utils";
 import type { DataSource } from "./data-source";
-import { createSeedData, generateMeetLink } from "./mock-data";
+import { createSeedData, generateMeetLink, mockGoogleBusy } from "./mock-data";
 
 export const STORAGE_KEY = "slotflow:v1";
 
@@ -137,6 +137,9 @@ export const localStorageSource: DataSource = {
           bufferAfterMinutes: et?.bufferAfterMinutes ?? 0,
         };
       });
+    if (data.integration.connected && data.integration.conflictCheck) {
+      busy.push(...mockGoogleBusy(data.availability.timezone));
+    }
     return {
       profile: data.profile,
       eventType,

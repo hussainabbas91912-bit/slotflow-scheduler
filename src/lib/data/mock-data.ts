@@ -166,3 +166,25 @@ export function createSeedData(): AppData {
     },
   };
 }
+
+/**
+ * Pretend busy events from the host's Google Calendar (a weekday stand-up).
+ * Used only when the integration is connected and conflict checking is on.
+ * Phase 2: replace with the Google Calendar freebusy API.
+ */
+export function mockGoogleBusy(timezone: string, days = 60): { startTime: string; endTime: string; bufferBeforeMinutes: number; bufferAfterMinutes: number }[] {
+  const today = toZonedTime(new Date(), timezone);
+  const blocks = [];
+  for (let i = 0; i < days; i++) {
+    const day = addDays(today, i);
+    if (getDay(day) === 0 || getDay(day) === 6) continue;
+    const key = format(day, "yyyy-MM-dd");
+    blocks.push({
+      startTime: fromZonedTime(`${key}T09:00:00`, timezone).toISOString(),
+      endTime: fromZonedTime(`${key}T09:30:00`, timezone).toISOString(),
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
+    });
+  }
+  return blocks;
+}
