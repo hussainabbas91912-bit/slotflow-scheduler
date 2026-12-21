@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SlotFlow</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon-32.png" alt="" width="24" height="24" />
+        <span>SlotFlow</span>
+      </div>
+      <span class="user" id="user"></span>
+    </header>
+
+    <main>
+      <p class="hint">Click an event to copy its booking link.</p>
+      <ul class="list" id="event-list" aria-live="polite"></ul>
+      <p class="empty" id="empty" hidden>No active event types yet.</p>
+    </main>
+
+    <footer class="footer">
+      <button type="button" class="btn btn-primary" id="open-dashboard">Open Dashboard</button>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
