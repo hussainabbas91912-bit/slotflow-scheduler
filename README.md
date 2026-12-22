@@ -2,24 +2,26 @@
 
 SlotFlow is a friendly, flat-design alternative to Calendly. Hosts share a link, invitees pick a time in their own timezone, and the meeting lands on the host's calendar with a Google Meet link.
 
-This repository is **Phase 1: the complete frontend**, running on realistic mock data stored in the browser. Phase 2 swaps the mock data layer for a real backend (Next.js API routes, Supabase, Prisma, Google OAuth). See the [handoff checklist](#phase-2-backend-handoff-checklist).
+The app has a real backend: PostgreSQL through Prisma, Auth.js sign-in (email + password, Google optional), role-based access with an admin area, and Zod-validated API routes. Google Calendar sync, emails and Meet links are next ([Backend Part 2 plan](#backend-part-2-plan)).
 
 ## Features
 
 | Area | Route | What works today |
 | --- | --- | --- |
 | Landing page | `/` | The five features, an interactive booking-page preview with accent swatches, and Get Started / Sign In buttons |
-| Auth screens | `/login`, `/signup` | Email + password forms with validation, "Continue with Google" button wired to a stub |
-| Dashboard shell | `/dashboard` | Sidebar, mobile drawer, summary bar (event types, upcoming meetings, calendar status), reset demo data |
+| Auth | `/login`, `/signup` | Real accounts: bcrypt-hashed passwords, unique username, strong-password rule, clear errors for wrong credentials, duplicates and suspended accounts. "Continue with Google" appears when Google credentials are set |
+| Dashboard shell | `/dashboard` | Signed-in users only. Sidebar, mobile drawer, summary bar, working **Sign out**, Admin link for admins |
 | Event types | `/dashboard/event-types` | Unlimited event types; create/edit slide-over (title, slug, duration, description, buffers, Google Meet or location); copy link; active toggle; delete |
 | Public booking page | `/[username]/[eventSlug]` | Two columns on desktop, stacked on mobile; month calendar; timezone dropdown with `date-fns-tz` conversion; slots that respect weekly hours, overrides, buffers and existing bookings; intake form; confirmation with **Add to Calendar** (.ics download) |
 | Scheduled events | `/dashboard/bookings` | Upcoming / Past / Cancelled tabs; host and invitee timezones; join link; working **Reschedule** and **Cancel** |
 | Availability | `/dashboard/availability` | Mon–Sun grid with per-day toggle and multiple time ranges; date overrides (unavailable or custom hours); host timezone |
-| Integrations | `/dashboard/integrations` | Google Calendar connect/disconnect, sync now, sync / conflict-check / auto-Meet toggles |
+| Integrations | `/dashboard/integrations` | Google Calendar settings are saved per user. The real OAuth connection is Backend Part 2 |
 | Branding | `/dashboard/branding` | Avatar URL, bio, accent color picker, intake questions (add, edit, reorder, delete), live side-by-side preview; the public page uses these settings |
 | Extension | `/dashboard/extension` and `extension/` | Manifest V3 Chrome popup listing event types with one-click copy and "Copied!" feedback, plus Open Dashboard |
+| Admin overview | `/admin` | ADMIN only. Total, active and suspended users, event types, bookings, newest accounts |
+| Admin users | `/admin/users` | Search by name, email or username; filter by role and status; event type and booking counts; details modal; suspend/reactivate, promote/demote and delete, each behind a confirmation |
 
-Try the demo booking page at **`/hussain/discovery-call`** (also `/hussain/quick-chat` and `/hussain/strategy-session`).
+Create an account at `/signup`, add an event type, and open its link (`/{username}/{slug}`) in a private window to book yourself.
 
 ## Tech stack
 
@@ -27,27 +29,68 @@ Try the demo booking page at **`/hussain/discovery-call`** (also `/hussain/quick
 - Tailwind CSS v4 (design tokens in `src/app/globals.css`)
 - `lucide-react` icons
 - `date-fns` and `date-fns-tz` for calendars and timezone conversion
+- PostgreSQL + [Prisma 7](https://www.prisma.io) (`@prisma/adapter-pg` driver adapter)
+- [Auth.js v5](https://authjs.dev) (`next-auth@beta`) with the Prisma adapter, JWT sessions, Credentials + Google providers
+- `bcryptjs` for password hashing, `zod` for request validation
 - DM Sans (headings) and Inter (body) via `next/font/google`
 
 ## Getting started
 
-Requirements: Node.js 20.9 or newer and npm.
+Requirements: Node.js 20.9 or newer, npm, and a PostgreSQL database.
 
 ```bash
 git clone https://github.com/hussainabbas91912-bit/slotflow-scheduler.git
 cd slotflow-scheduler
-npm install
+npm install            # also runs `prisma generate`
+cp .env.example .env   # then fill it in (see below)
+npm run db:migrate     # creates the tables
+npm run db:seed        # creates the admin account from ADMIN_EMAIL / ADMIN_PASSWORD
 npm run dev
 ```
 
-Open <http://localhost:3000>. Everything is interactive straight away: the first visit seeds demo data into `localStorage` (key `slotflow:v1`). Use **Reset demo** in the dashboard sidebar to restore it.
+Open <http://localhost:3000>, sign up, or sign in with the admin account and visit `/admin`.
+
+### Database options
+
+Any PostgreSQL 14+ database works. Pick one:
+
+- **Local, no install:** `npx prisma dev` starts a local Prisma Postgres and prints a `postgres://…` URL. Put it in `DATABASE_URL` (keep it running while you develop).
+- **Supabase:** Project → Connect → copy the *Session pooler* string (port 5432).
+- **Neon:** copy the connection string from the dashboard (`?sslmode=require`).
+- **Your own Postgres or Docker:** `postgresql://USER:PASSWORD@localhost:5432/slotflow`.
+
+### Environment variables
+
+All variables are listed with comments in [`.env.example`](.env.example). `.env` is git-ignored: never commit it.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | PostgreSQL connection string |
+| `AUTH_SECRET` | yes | Signs session tokens. Generate with `npx auth secret` or `openssl rand -base64 32` |
+| `AUTH_URL` | production | Public URL of the app, used for OAuth callbacks |
+| `NEXT_PUBLIC_APP_URL` | recommended | Public URL used in booking links |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Enables "Continue with Google". Redirect URI: `{AUTH_URL}/api/auth/callback/google` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | for seeding | The first admin account. Password: 10+ characters with upper and lower case letters and a number |
+| `ADMIN_NAME`, `ADMIN_USERNAME` | optional | Defaults: "SlotFlow Admin", `admin` |
+
+The seed never contains a password: it reads the admin's credentials from the environment, hashes the password, and upserts the account. Run it again to reset the admin password.
 
 | Script | Purpose |
 | --- | --- |
 | `npm run dev` | Development server on port 3000 |
-| `npm run build` | Production build (type-checks the app) |
+| `npm run build` | `prisma generate` + production build (type-checks the app) |
 | `npm start` | Serve the production build |
 | `npm run lint` | ESLint |
+| `npm run db:migrate` | Create/apply migrations in development (`prisma migrate dev`) |
+| `npm run db:deploy` | Apply migrations in production (`prisma migrate deploy`) |
+| `npm run db:seed` | Create or update the admin account |
+| `npm run db:studio` | Browse the database in Prisma Studio |
+
+### Deploying to Vercel
+
+1. Create a hosted database (Supabase or Neon) and run `DATABASE_URL=… npm run db:deploy` and `npm run db:seed` against it once from your machine.
+2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` and `NEXT_PUBLIC_APP_URL` (your Vercel URL), plus the Google variables if you use Google sign-in.
+3. Redeploy. The build runs `prisma generate` automatically. Run `npm run db:deploy` again whenever a new migration is added.
 
 ### Load the Chrome extension
 
@@ -60,37 +103,71 @@ The popup links to `http://localhost:3000`. Change `SLOTFLOW_URL` at the top of 
 ## Project structure
 
 ```
+prisma/
+  schema.prisma                 Data model (User, Account, Session, EventType, AvailabilityRule, DateOverride, Booking, CalendarConnection)
+  migrations/                   SQL migrations
+  seed.ts                       Admin account from env
+prisma.config.ts                Prisma CLI config (datasource URL, seed command)
 src/
+  auth.ts                       Auth.js config: providers, JWT callbacks, suspended-user checks
+  proxy.ts                      Route protection (Next.js 16's name for middleware.ts)
   app/
     page.tsx                    Landing page
     (auth)/login, (auth)/signup Auth screens
-    dashboard/                  Dashboard layout + one folder per section
+    dashboard/                  Host dashboard
+    admin/                      Admin overview and users
     [username]/[eventSlug]/     Public booking page
-  components/
-    ui/                         Toggle, SlideOver, Modal, Avatar, Logo…
-    dashboard/ event-types/ booking/ bookings/ availability/ integrations/ branding/ extension/ landing/ auth/
+    403/                        Shown when a non-admin opens /admin
+    api/                        Route handlers (see below)
+  components/                   UI by area (ui/, dashboard/, admin/, booking/, …)
   lib/
-    data/                       DataSource contract, localStorage implementation, mock seed data
+    server/                     Server-only: db client, auth guards, Zod schemas, mappers, scheduling checks
+    data/                       DataSource contract and its API implementation
     store/store-provider.tsx    React context exposing data + actions to the dashboard
-    scheduling/                 Slot generation, timezone list, .ics builder
-    auth.ts                     Auth stubs (Phase 2: real OAuth)
-  types/                        All shared TypeScript types
+    scheduling/                 Slot generation (shared by client and server), timezones, .ics
+  types/                        Shared TypeScript types (the API speaks these, not database rows)
 extension/                      Manifest V3 popup (plain HTML/CSS/JS, no build step)
 ```
 
+### Security model
+
+- **Proxy (`src/proxy.ts`):** `/dashboard/*` redirects signed-out visitors to `/login?callbackUrl=…`; `/admin/*` also requires the ADMIN role (others get a 403 page). Signed-in users skip `/login` and `/signup`.
+- **Every API route re-checks the database** through `requireUser()` / `requireAdmin()` in `src/lib/server/api.ts`. A suspended, demoted or deleted user is refused on their very next request, whatever their session cookie says. Sessions also re-read role and status every 60 seconds.
+- **Ownership:** user routes query with `where: { id, userId }`. Another user's ids return 404, so ids can't be probed.
+- **Validation:** every body and query is parsed with Zod (`src/lib/server/schemas.ts`). Invalid input returns 400 with per-field messages; conflicts return 409; signed out 401; wrong role or suspended 403.
+- **Passwords:** bcrypt (cost 12), 10+ characters with upper and lower case letters and a number. Login errors never reveal whether an email exists.
+- **Suspension:** a suspended user can't sign in (the form says so), their API calls fail with 403, and their booking pages return "not found".
+- **Admin safeguards:** admins can't suspend, demote or delete themselves, or the last active admin.
+- **Double booking:** `POST /api/public/bookings` and reschedules re-run the slot rules on the server inside a serializable transaction.
+
+### API routes
+
+| Route | Methods | Access |
+| --- | --- | --- |
+| `/api/auth/signup` | POST | Public |
+| `/api/auth/[...nextauth]` | GET, POST | Auth.js (sign-in, sign-out, session, CSRF) |
+| `/api/dashboard` | GET | User: everything the dashboard needs in one call |
+| `/api/event-types`, `/api/event-types/:id` | GET, POST / GET, PATCH, DELETE | User (own records only) |
+| `/api/availability` | GET, PUT | User |
+| `/api/profile` | GET, PATCH (name, username, bio, avatarUrl, brandColor, timezone, intakeQuestions) | User |
+| `/api/bookings` | GET (`?status=upcoming\|past\|cancelled`) | User |
+| `/api/bookings/:id` | PATCH `{action:"cancel"}` or `{action:"reschedule", startTime}` | User (host) |
+| `/api/integrations/google` | GET, PUT | User |
+| `/api/public/:username/:eventSlug` | GET | Public (active users and event types only; no host email) |
+| `/api/public/bookings` | POST | Public |
+| `/api/admin/stats` | GET | Admin |
+| `/api/admin/users` | GET (`q`, `role`, `status`, `page`, `pageSize`) | Admin |
+| `/api/admin/users/:id` | GET, PATCH `{status}` or `{role}`, DELETE | Admin |
+
 ### How data flows
 
-Components never touch `localStorage` or mock data directly. They go through one interface:
-
 ```
-UI components ──► useStore() (dashboard) ──► dataSource ──► localStorageSource (Phase 1)
-Booking page  ──────────────────────────────► dataSource          ▲
-                                                                  └─ swap for apiSource (Phase 2)
+Dashboard components ──► useStore() ──► dataSource (apiSource) ──► /api/* ──► Prisma ──► PostgreSQL
+Booking page ─────────────────────────► dataSource (apiSource) ──► /api/public/*
+Admin pages ──────────────────────────► /api/admin/*
 ```
 
-- `src/lib/data/data-source.ts` defines `DataSource`: every read and write the app needs, all async.
-- `src/lib/data/local-storage-source.ts` implements it over `localStorage`.
-- `src/lib/data/index.ts` exports the active implementation. Phase 2 changes this one line.
+Components still depend only on the `DataSource` interface (`src/lib/data/data-source.ts`). Server routes map database rows to the shared types in `src/types` (`src/lib/server/mappers.ts`), so the UI never sees Prisma shapes.
 
 ### Scheduling rules (`src/lib/scheduling/slots.ts`)
 
@@ -121,69 +198,45 @@ Long descriptive paragraphs use `.prose-justify`; labels, lists and forms stay l
 
 ### Next.js 16 notes
 
-The project uses Cache Components (`cacheComponents: true`). Because Phase 1 data lives in `localStorage` and depends on the visitor's clock and timezone, browser-only views are wrapped in `<Suspense>` + `<BrowserOnly>` (`use(browser())` from React 19.3). Dashboard routes export `instant = false` so dev-mode instant-navigation validation skips them. Once data comes from the server in Phase 2, most of this can be prerendered and those exports removed.
+- **`middleware.ts` is now `proxy.ts`.** Next.js 16 renamed the file and its export (the old name still works but is deprecated). It runs on the Node.js runtime by default, which lets it use the Auth.js session directly.
+- **Cache Components** (`cacheComponents: true`): dashboard, admin and booking views load per-user, time-dependent data in the browser, so they sit inside `<Suspense>` + `<BrowserOnly>` (`use(browser())` from React 19.3) and export `instant = false`. GET route handlers are dynamic by default; `handle()` uses `unstable_rethrow` so Next.js' internal signals pass through its error handling.
 
-## Phase 2 backend handoff checklist
+## Backend Part 2 plan
 
-### Database (Supabase Postgres + Prisma)
+Done in Part 1: database and migrations, admin seed, real auth with RBAC, route protection, user and public APIs with server-side slot validation, admin APIs and UI, removal of all mock data.
 
-- [ ] Add Prisma and create models that mirror `src/types/`: `User`, `EventType`, `Booking` (with `IntakeAnswer` as JSON or a child table), `Availability` + `WeeklyRange` + `DateOverride`, `Branding` + `IntakeQuestion`, `GoogleCalendarConnection`.
-- [ ] Constraints: unique `User.username`; unique `(userId, slug)` on `EventType`; index `Booking(userId, startTime)`.
-- [ ] Store all instants as `timestamptz` (UTC). Keep availability as `HH:mm` strings plus the host's IANA timezone, as the types already do.
-- [ ] Seed script that ports `src/lib/data/mock-data.ts`.
+### Google Calendar (OAuth + sync)
 
-### Auth (Google OAuth)
-
-- [ ] Add Auth.js (NextAuth) or Supabase Auth with the Google provider. Request `openid email profile` at sign-in.
-- [ ] Replace the stubs in `src/lib/auth.ts` (`signInWithGoogle`, `signInWithEmail`, `signUpWithEmail`). The "Continue with Google" buttons already call `signInWithGoogle()`.
-- [ ] Protect `/dashboard/*` (middleware/proxy or a server check in `dashboard/layout.tsx`) and remove the "Sign In goes straight to the dashboard" demo shortcut.
-- [ ] Pick a username at sign-up (validate against reserved words: `dashboard`, `login`, `signup`, `api`).
-
-### API routes (one per `DataSource` method)
-
-- [ ] `GET /api/dashboard` → `loadDashboard`
-- [ ] `POST /api/event-types`, `PATCH /api/event-types/:id`, `DELETE /api/event-types/:id`
-- [ ] `PATCH /api/bookings/:id`, `POST /api/bookings/:id/cancel`, `POST /api/bookings/:id/reschedule`
-- [ ] `PUT /api/availability`, `PUT /api/integrations/google`, `PUT /api/branding`
-- [ ] Public: `GET /api/public/:username/:eventSlug` → `loadPublicBooking`, `POST /api/public/bookings` → `createBooking`
-- [ ] Validate every body with Zod. **Re-run slot generation on the server inside `createBooking`/`rescheduleBooking`** and reject taken or out-of-hours slots (use a transaction or a unique/exclusion constraint to stop double booking).
-- [ ] Write `src/lib/data/api-source.ts` implementing `DataSource` with `fetch`, then switch the export in `src/lib/data/index.ts`.
-- [ ] Move `getSlotsForDate` into a shared module used by both client and server (it is already framework-free).
-
-### Google Calendar
-
-- [ ] Request `https://www.googleapis.com/auth/calendar.events` and `calendar.readonly` (incremental consent from the Integrations page). Store refresh tokens encrypted.
-- [ ] Conflict check: call `freebusy.query` and merge results into `busy` in `loadPublicBooking` (replaces `mockGoogleBusy`).
-- [ ] Sync: create/update/delete Google events on book, reschedule and cancel.
-- [ ] Auto Meet: create events with `conferenceData.createRequest` and save `hangoutLink` as `Booking.meetingUrl` (replaces `generateMeetLink`).
-- [ ] Handle token revocation: flip `connected` to false and show the disconnected state.
+- [ ] "Connect Google Calendar" starts an incremental-consent OAuth flow for `calendar.events` and `calendar.readonly`. Store tokens in `Account`/`CalendarConnection`, refresh tokens encrypted (`TOKEN_ENCRYPTION_KEY`).
+- [ ] Conflict check: call `freebusy.query` and merge the results into `busy` in `GET /api/public/:username/:eventSlug` and the server slot check.
+- [ ] Create, update and delete Google events on book, reschedule and cancel. Save the event id on `Booking`.
+- [ ] Real Meet links via `conferenceData.createRequest`, replacing `placeholderMeetLink()` in `src/lib/server/scheduling.ts`.
+- [ ] Handle revoked tokens: mark the connection disconnected and show it on the Integrations page.
 
 ### Notifications
 
 - [ ] Confirmation, reschedule and cancellation emails (Resend or similar) to host and invitee, with the `.ics` attached (`src/lib/scheduling/ics.ts` already builds it).
-- [ ] Reminder emails (Vercel Cron or Supabase scheduled function).
-- [ ] Invitee-side cancel/reschedule links with signed tokens.
+- [ ] Reminder emails (Vercel Cron).
+- [ ] Invitee-side cancel and reschedule links with signed, expiring tokens.
 
-### Frontend clean-up after the backend lands
+### Accounts
 
-- [ ] Load dashboard data on the server and pass it to the client store; drop `BrowserOnly` where it is no longer needed and remove `export const instant = false`.
-- [ ] `generateMetadata` for the public booking page (host name + event title, Open Graph image).
-- [ ] Image uploads for avatars (Supabase Storage) instead of a URL field.
-- [ ] Extension: authenticate (cookie or token), fetch live event types from the API, and make `SLOTFLOW_URL` configurable in an options page.
+- [ ] Email verification and password reset (Auth.js `VerificationToken` is already in the schema).
+- [ ] Rate limiting on `/api/auth/*` and `/api/public/bookings` (Upstash or Vercel KV).
+- [ ] Settings page for name, username, email and password changes (the `PATCH /api/profile` route already supports name and username).
+- [ ] Admin audit log of suspend, role and delete actions.
 
-### Environment variables to add
+### Frontend
+
+- [ ] Render dashboard data on the server and drop `BrowserOnly` / `instant = false` where possible.
+- [ ] `generateMetadata` for public booking pages (host name, event title, Open Graph image).
+- [ ] Avatar uploads (Supabase Storage or Vercel Blob) instead of a URL field.
+- [ ] Extension: sign in, fetch live event types, configurable `SLOTFLOW_URL`.
+
+### Environment variables Part 2 will add
 
 ```
-DATABASE_URL=
-DIRECT_URL=
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-AUTH_SECRET=
-AUTH_GOOGLE_ID=
-AUTH_GOOGLE_SECRET=
 TOKEN_ENCRYPTION_KEY=
 RESEND_API_KEY=
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+EMAIL_FROM=
 ```
-
