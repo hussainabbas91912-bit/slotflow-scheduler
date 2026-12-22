@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z, type ZodType } from "zod";
 import { auth } from "@/auth";
@@ -25,6 +26,8 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args);
     } catch (err) {
+      // Let Next.js internals (e.g. "this route is dynamic" during build) pass through.
+      unstable_rethrow(err);
       if (err instanceof ApiError) {
         return json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status);
       }
