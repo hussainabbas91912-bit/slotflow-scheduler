@@ -55,7 +55,7 @@ Open <http://localhost:3000>, sign up, or sign in with the admin account and vis
 Any PostgreSQL 14+ database works. Pick one:
 
 - **Local, no install:** `npx prisma dev` starts a local Prisma Postgres and prints a `postgres://…` URL. Put it in `DATABASE_URL` (keep it running while you develop).
-- **Supabase:** Project → Connect → copy the *Session pooler* string (port 5432).
+- **Supabase:** Project → Connect → Direct → copy the *Session pooler* string (port 5432) for your machine and migrations. The "Direct connection" host is IPv6-only, and the Transaction pooler (6543) can't run migrations. SlotFlow doesn't use the Supabase client libraries or `NEXT_PUBLIC_SUPABASE_*` keys: Supabase only hosts the database.
 - **Neon:** copy the connection string from the dashboard (`?sslmode=require`).
 - **Your own Postgres or Docker:** `postgresql://USER:PASSWORD@localhost:5432/slotflow`.
 
@@ -88,8 +88,9 @@ The seed never contains a password: it reads the admin's credentials from the en
 
 ### Deploying to Vercel
 
-1. Create a hosted database (Supabase or Neon) and run `DATABASE_URL=… npm run db:deploy` and `npm run db:seed` against it once from your machine.
-2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` and `NEXT_PUBLIC_APP_URL` (your Vercel URL), plus the Google variables if you use Google sign-in.
+1. Create a hosted database (Supabase or Neon). With its URL in your local `.env`, run `npm run db:deploy` and `npm run db:seed` once from your machine.
+2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL`, `AUTH_SECRET` (a new one, not your local value), `AUTH_URL` and `NEXT_PUBLIC_APP_URL` (your Vercel URL), plus the Google variables if you use Google sign-in. On Supabase, use the **Transaction pooler** URL (port 6543) for Vercel's `DATABASE_URL`: it suits serverless functions and works with SlotFlow's driver.
+   Set Vercel → Settings → Functions → Region to the one nearest your database (for Supabase `eu-west-1`, Dublin `dub1`).
 3. Redeploy. The build runs `prisma generate` automatically. Run `npm run db:deploy` again whenever a new migration is added.
 
 ### Load the Chrome extension
@@ -138,6 +139,7 @@ extension/                      Manifest V3 popup (plain HTML/CSS/JS, no build s
 - **Passwords:** bcrypt (cost 12), 10+ characters with upper and lower case letters and a number. Login errors never reveal whether an email exists.
 - **Suspension:** a suspended user can't sign in (the form says so), their API calls fail with 403, and their booking pages return "not found".
 - **Admin safeguards:** admins can't suspend, demote or delete themselves, or the last active admin.
+- **Row Level Security:** a migration enables RLS on every table, so a host's auto-generated API (Supabase's PostgREST) can't read or write SlotFlow's tables with a public key. Prisma connects as the owner and is unaffected. Enable RLS in the migration of any new table.
 - **Double booking:** `POST /api/public/bookings` and reschedules re-run the slot rules on the server inside a serializable transaction.
 
 ### API routes
