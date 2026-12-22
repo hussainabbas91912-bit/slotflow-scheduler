@@ -46,7 +46,10 @@ export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T>
     throw new ApiError(400, "Request body must be valid JSON.");
   }
   const result = schema.safeParse(body);
-  if (!result.success) throw new ApiError(400, "Invalid request.", z.flattenError(result.error).fieldErrors);
+  if (!result.success) {
+    const { formErrors, fieldErrors } = z.flattenError(result.error);
+    throw new ApiError(400, formErrors[0] ?? "Invalid request.", fieldErrors);
+  }
   return result.data;
 }
 
