@@ -1,0 +1,217 @@
+// SlotFlow database schema (PostgreSQL).
+// Mirrors the frontend types in src/types/. All instants are stored in UTC;
+// availability is stored as "HH:mm" wall-clock times in User.timezone.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum LocationType {
+  GOOGLE_MEET
+  IN_PERSON
+  PHONE
+}
+
+model User {
+  id               String     @id @default(cuid())
+  name             String?
+  email            String     @unique
+  emailVerified    DateTime?
+  /// Profile image from OAuth providers (written by the Auth.js adapter).
+  image            String?
+  /// Public handle used in booking URLs: /{username}/{eventSlug}
+  username         String?    @unique
+  /// Null for OAuth-only accounts.
+  passwordHash     String?
+  role             Role       @default(USER)
+  status           UserStatus @default(ACTIVE)
+  avatarUrl        String?
+  bio              String?
+  brandColor       String     @default("#FF922B")
+  /// IANA timezone, e.g. "Asia/Karachi". Availability rules are in this zone.
+  timezone         String     @default("UTC")
+  /// Custom intake questions shown on the booking form: [{ id, label, type, required }]
+  intakeQuestions  Json       @default("[]")
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  eventTypes         EventType[]
+  availabilityRules  AvailabilityRule[]
+  dateOverrides      DateOverride[]
+  hostedBookings     Booking[]            @relation("HostBookings")
+  calendarConnection CalendarConnection[]
+
+  @@index([role])
+  @@index([status])
+}
+
+// ─── Auth.js tables ───────────────────────────────────────────────────────────
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Scheduling ───────────────────────────────────────────────────────────────
+
+model EventType {
+  id              String       @id @default(cuid())
+  userId          String
+  title           String
+  slug            String
+  description     String       @default("")
+  durationMinutes Int
+  bufferBefore    Int          @default(0)
+  bufferAfter     Int          @default(0)
+  locationType    LocationType @default(GOOGLE_MEET)
+  /// Address or phone number when locationType is not GOOGLE_MEET.
+  locationDetails String       @default("")
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
+/// One row per time range. A day with two ranges has two rows; a switched-off
+/// day keeps its rows with isEnabled = false so the hours are remembered.
+model AvailabilityRule {
+  id        String  @id @default(cuid())
+  userId    String
+  /// 0 = Sunday … 6 = Saturday
+  dayOfWeek Int
+  /// "HH:mm" in the user's timezone
+  startTime String
+  endTime   String
+  isEnabled Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dayOfWeek])
+}
+
+/// One row per range for custom hours, or a single row with isUnavailable = true.
+model DateOverride {
+  id            String  @id @default(cuid())
+  userId        String
+  /// Calendar date in the user's timezone, "yyyy-MM-dd".
+  date          String
+  isUnavailable Boolean @default(false)
+  startTime     String?
+  endTime       String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  /// Null when the event type was deleted later; the snapshot fields keep the history.
+  eventTypeId     String?
+  hostId          String
+  /// Snapshot of the event title and length at booking time.
+  eventTitle      String
+  durationMinutes Int
+  inviteeName     String
+  inviteeEmail    String
+  inviteeTimezone String
+  startTimeUtc    DateTime
+  endTimeUtc      DateTime
+  status          BookingStatus @default(CONFIRMED)
+  /// [{ questionId, question, answer }]
+  intakeAnswers   Json          @default("[]")
+  locationType    LocationType  @default(GOOGLE_MEET)
+  locationDetails String        @default("")
+  meetingUrl      String?
+  cancelReason    String?
+  cancelledAt     DateTime?
+  rescheduleCount Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  eventType EventType? @relation(fields: [eventTypeId], references: [id], onDelete: SetNull)
+  host      User       @relation("HostBookings", fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@index([hostId, startTimeUtc])
+  @@index([eventTypeId])
+}
+
+model CalendarConnection {
+  id              String    @id @default(cuid())
+  userId          String
+  provider        String    @default("google")
+  email           String?
+  isConnected     Boolean   @default(false)
+  syncEnabled     Boolean   @default(true)
+  conflictCheck   Boolean   @default(true)
+  autoMeetEnabled Boolean   @default(true)
+  lastSyncedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}
