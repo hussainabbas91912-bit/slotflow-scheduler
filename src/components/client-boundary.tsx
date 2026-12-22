@@ -4,8 +4,8 @@ import { LoadingScreen } from "./ui/loading-screen";
 import { StoreProvider } from "@/lib/store/store-provider";
 
 /**
- * Wraps browser-only UI: a Suspense fallback for the static shell, then the
- * mock-data store once we are in the browser.
+ * Wraps browser-only UI: a Suspense fallback for the static shell, then (for
+ * the dashboard) the store that loads the signed-in user's data from the API.
  */
 export function ClientBoundary({
   children,
