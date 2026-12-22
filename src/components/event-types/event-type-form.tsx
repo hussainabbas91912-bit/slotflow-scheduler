@@ -28,7 +28,8 @@ interface Props {
   editing: EventType | null;
   username: string;
   takenSlugs: string[];
-  onSubmit(input: EventTypeInput): Promise<void>;
+  /** Resolves true when saved; on false the form stays open (the error banner explains why). */
+  onSubmit(input: EventTypeInput): Promise<boolean>;
 }
 
 export function EventTypeForm(props: Props) {
@@ -61,9 +62,9 @@ function EventTypeFormInner({ open, onClose, editing, username, takenSlugs, onSu
     setErrors(next);
     if (Object.keys(next).length) return;
     setSaving(true);
-    await onSubmit({ ...form, title: form.title.trim(), slug, description: form.description.trim() });
+    const ok = await onSubmit({ ...form, title: form.title.trim(), slug, description: form.description.trim() });
     setSaving(false);
-    onClose();
+    if (ok) onClose();
   }
 
   return (

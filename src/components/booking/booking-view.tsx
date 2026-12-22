@@ -37,9 +37,10 @@ export function BookingView() {
 
   useEffect(() => {
     let cancelled = false;
-    dataSource.loadPublicBooking(params.username, params.eventSlug).then((c) => {
-      if (!cancelled) setCtx(c);
-    });
+    dataSource.loadPublicBooking(params.username, params.eventSlug).then(
+      (c) => !cancelled && setCtx(c),
+      () => !cancelled && setCtx(null),
+    );
     return () => {
       cancelled = true;
     };
@@ -181,6 +182,7 @@ function DetailsForm({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const questions = ctx.branding.intakeQuestions;
 
   async function onSubmit(e: FormEvent) {
@@ -192,7 +194,10 @@ function DetailsForm({
     setErrors(next);
     if (Object.keys(next).length) return;
     setSubmitting(true);
-    const booking = await dataSource.createBooking({
+    setSubmitError(null);
+    let booking: Booking;
+    try {
+      booking = await dataSource.createBooking({
       eventTypeId: ctx.eventType.id,
       startTime: startIso,
       inviteeName: name.trim(),
@@ -201,7 +206,12 @@ function DetailsForm({
       answers: questions
         .filter((q) => answers[q.id]?.trim())
         .map((q) => ({ questionId: q.id, question: q.label, answer: answers[q.id].trim() })),
-    });
+      });
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Could not book this time. Please try again.");
+      setSubmitting(false);
+      return;
+    }
     setSubmitting(false);
     onBooked(booking);
   }
@@ -246,6 +256,9 @@ function DetailsForm({
       <p className="text-xs text-muted">
         By confirming you agree to share these details with {ctx.profile.name} for this meeting.
       </p>
+      {submitError && (
+        <p role="alert" className="rounded-lg border border-[#ecc8bf] bg-danger-soft px-3 py-2 text-sm text-danger">{submitError}</p>
+      )}
       <button
         type="submit"
         disabled={submitting}

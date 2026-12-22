@@ -66,8 +66,7 @@ export function BrandingView() {
               className="btn btn-primary"
               disabled={!dirty || invalidQuestion}
               onClick={async () => {
-                await saveBranding(draft);
-                setSaved(true);
+                if (await saveBranding(draft)) setSaved(true);
               }}
             >
               {saved && !dirty ? <><Check className="size-4" /> Saved</> : "Save changes"}

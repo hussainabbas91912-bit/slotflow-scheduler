@@ -60,8 +60,9 @@ function RescheduleInner({ booking, onClose }: { booking: Booking; onClose(): vo
             onClick={async () => {
               if (!selected) return;
               setSaving(true);
-              await rescheduleBooking(booking.id, selected);
-              onClose();
+              const ok = await rescheduleBooking(booking.id, selected);
+              setSaving(false);
+              if (ok) onClose();
             }}
           >
             <CalendarClock className="size-4" /> Confirm new time
@@ -111,8 +112,7 @@ function CancelInner({ booking, onClose }: { booking: Booking; onClose(): void }
             type="button"
             className="btn btn-danger"
             onClick={async () => {
-              await cancelBooking(booking.id, reason);
-              onClose();
+              if (await cancelBooking(booking.id, reason)) onClose();
             }}
           >
             <XCircle className="size-4" /> Cancel meeting

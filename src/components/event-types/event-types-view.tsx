@@ -111,8 +111,8 @@ export function EventTypesView() {
         username={username}
         takenSlugs={takenSlugs}
         onSubmit={async (input) => {
-          if (editing) await updateEventType(editing.id, input);
-          else await createEventType(input);
+          const saved = editing ? await updateEventType(editing.id, input) : await createEventType(input);
+          return saved !== null;
         }}
       />
 
@@ -127,8 +127,7 @@ export function EventTypesView() {
               type="button"
               className="btn btn-danger"
               onClick={async () => {
-                if (deleting) await deleteEventType(deleting.id);
-                setDeleting(null);
+                if (deleting && (await deleteEventType(deleting.id))) setDeleting(null);
               }}
             >
               <Trash2 className="size-4" /> Delete

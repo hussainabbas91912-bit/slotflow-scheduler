@@ -31,8 +31,7 @@ export function AvailabilityView() {
   }
 
   async function save() {
-    await saveAvailability(draft);
-    setSaved(true);
+    if (await saveAvailability(draft)) setSaved(true);
   }
 
   return (

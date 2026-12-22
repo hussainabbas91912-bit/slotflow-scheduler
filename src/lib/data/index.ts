@@ -1,10 +1,8 @@
 import type { DataSource } from "./data-source";
-import { localStorageSource } from "./local-storage-source";
+import { apiSource } from "./api-source";
 
 export type { DataSource } from "./data-source";
+export { ApiClientError } from "./api-source";
 
-/**
- * The active data source. Phase 2: replace with an API-backed source
- * (e.g. `apiSource` that calls /api/* routes) and nothing else changes.
- */
-export const dataSource: DataSource = localStorageSource;
+/** The active data source: the /api routes backed by PostgreSQL. */
+export const dataSource: DataSource = apiSource;

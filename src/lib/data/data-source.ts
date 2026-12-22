@@ -11,12 +11,8 @@ import type {
 } from "@/types";
 
 /**
- * The only contract the UI depends on.
- *
- * Phase 1 ships `localStorageSource` (mock data in the browser).
- * Phase 2 adds an implementation that calls Next.js API routes backed by
- * Supabase + Prisma, and swaps it in `src/lib/data/index.ts`. No component
- * imports localStorage or mock data directly.
+ * The only contract the UI depends on. Implemented by `apiSource`
+ * (src/lib/data/api-source.ts), which calls the Next.js API routes.
  */
 export interface DataSource {
   /** Everything the signed-in host's dashboard needs. */
@@ -26,7 +22,6 @@ export interface DataSource {
   updateEventType(id: string, patch: Partial<EventTypeInput>): Promise<EventType>;
   deleteEventType(id: string): Promise<void>;
 
-  updateBooking(id: string, patch: Partial<Booking>): Promise<Booking>;
   cancelBooking(id: string, reason?: string): Promise<Booking>;
   rescheduleBooking(id: string, newStartTime: string): Promise<Booking>;
 
