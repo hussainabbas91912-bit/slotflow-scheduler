@@ -175,10 +175,4 @@ export const localStorageSource: DataSource = {
       return booking;
     });
   },
-
-  async resetDemo() {
-    const seed = createSeedData();
-    write(seed);
-    return seed;
-  },
 };

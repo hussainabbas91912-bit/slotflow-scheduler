@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { ClientBoundary } from "@/components/client-boundary";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { AuthSessionProvider } from "@/components/auth/session-provider";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 /**
- * Phase 1: the dashboard reads mock data from localStorage, so it renders only in
- * the browser and navigations into it are allowed to block. Phase 2 can load data
- * on the server and remove this.
+ * The dashboard renders in the browser and loads the signed-in user's data
+ * from the API, so navigations into it are allowed to block.
+ * Access is enforced by src/proxy.ts and by every API route.
  */
 export const instant = false;
 
@@ -15,7 +16,9 @@ export const metadata: Metadata = { title: { default: "Dashboard", template: "%s
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClientBoundary fallback={<LoadingScreen label="Loading your dashboard…" />}>
-      <DashboardShell>{children}</DashboardShell>
+      <AuthSessionProvider>
+        <DashboardShell>{children}</DashboardShell>
+      </AuthSessionProvider>
     </ClientBoundary>
   );
 }

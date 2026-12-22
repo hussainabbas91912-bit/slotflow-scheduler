@@ -59,9 +59,9 @@ export function BookingView() {
         <CalendarDays className="size-8 text-accent" aria-hidden />
         <h1 className="text-2xl font-bold">This booking link isn&apos;t available</h1>
         <p className="text-sm text-muted">
-          The event type may have been turned off or the link has a typo. Try the demo page instead.
+          The event type may have been turned off, the account may be unavailable, or the link has a typo.
         </p>
-        <Link href="/hussain/discovery-call" className="btn btn-primary">Open demo booking page</Link>
+        <Link href="/" className="btn btn-primary">Go to SlotFlow</Link>
       </div>
     );
   }

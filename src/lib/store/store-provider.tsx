@@ -24,7 +24,6 @@ interface StoreValue {
   saveAvailability(availability: Availability): Promise<void>;
   saveIntegration(integration: GoogleCalendarIntegration): Promise<void>;
   saveBranding(branding: Branding): Promise<void>;
-  resetDemo(): Promise<void>;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -97,9 +96,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async saveBranding(branding) {
         const b = await dataSource.saveBranding(branding);
         patch((d) => ({ ...d, branding: b }));
-      },
-      async resetDemo() {
-        setData(await dataSource.resetDemo());
       },
     };
   }, [data, patch, replaceBooking]);

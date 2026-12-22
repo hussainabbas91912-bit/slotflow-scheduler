@@ -38,7 +38,4 @@ export interface DataSource {
   loadPublicBooking(username: string, eventSlug: string): Promise<PublicBookingContext | null>;
   /** Public, unauthenticated: an invitee books a slot. */
   createBooking(input: NewBookingInput): Promise<Booking>;
-
-  /** Demo helper: restore the original mock data. */
-  resetDemo(): Promise<AppData>;
 }

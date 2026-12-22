@@ -10,8 +10,8 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1 text-sm sm:gap-2">
           <Link href="/#features" className="btn btn-ghost hidden md:inline-flex">Features</Link>
           <Link href="/#preview" className="btn btn-ghost hidden md:inline-flex">Live preview</Link>
-          <Link href="/dashboard" className="btn btn-ghost">Sign In</Link>
-          <Link href="/dashboard" className="btn btn-primary">Get Started</Link>
+          <Link href="/login" className="btn btn-ghost">Sign In</Link>
+          <Link href="/signup" className="btn btn-primary">Get Started</Link>
         </nav>
       </div>
     </header>
@@ -24,7 +24,6 @@ export function SiteFooter() {
       <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:items-center">
         <p>© 2026 SlotFlow. Built in Lahore.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <Link href="/hussain/discovery-call" className="hover:text-ink">Demo booking page</Link>
           <Link href="/login" className="hover:text-ink">Log in</Link>
           <Link href="/signup" className="hover:text-ink">Create account</Link>
           <Link href="/dashboard" className="hover:text-ink">Dashboard</Link>

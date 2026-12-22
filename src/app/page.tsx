@@ -23,10 +23,10 @@ export default function Home() {
               email chains.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/dashboard" className="btn btn-primary px-5 py-3 text-base">
+              <Link href="/signup" className="btn btn-primary px-5 py-3 text-base">
                 Get Started <ArrowRight className="size-4" />
               </Link>
-              <Link href="/dashboard" className="btn btn-secondary px-5 py-3 text-base">Sign In</Link>
+              <Link href="/login" className="btn btn-secondary px-5 py-3 text-base">Sign In</Link>
             </div>
             <ul className="mt-8 grid gap-2 text-sm text-ink sm:grid-cols-2">
               {["Unlimited event types", "Timezone-smart slots", "Buffers between meetings", "Works on any device"].map((item) => (
@@ -56,7 +56,7 @@ export default function Home() {
                 Set your hours once, share your link everywhere, and let SlotFlow handle the rest.
               </p>
             </div>
-            <Link href="/dashboard" className="btn btn-primary px-5 py-3 text-base">
+            <Link href="/signup" className="btn btn-primary px-5 py-3 text-base">
               Get Started <ArrowRight className="size-4" />
             </Link>
           </div>

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { LogOut, Menu, RotateCcw, X } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
+import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store/store-provider";
@@ -40,30 +41,28 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarFooter() {
-  const { data, resetDemo } = useStore();
+  const { data } = useStore();
+  const { data: session } = useSession();
+  const user = session?.user;
+  const name = user?.name || data.profile.name;
+  const email = user?.email || data.profile.email;
   return (
     <div className="space-y-3 border-t border-line pt-4">
+      {user?.role === "ADMIN" && (
+        <Link href="/admin" className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink hover:bg-cream-deep">
+          <ShieldCheck className="size-4 text-accent-hover" aria-hidden /> Admin dashboard
+        </Link>
+      )}
       <div className="flex items-center gap-3">
-        <Avatar name={data.profile.name} src={data.branding.avatarUrl} color={data.branding.accentColor} className="size-9 text-xs" />
+        <Avatar name={name} src={data.branding.avatarUrl || user?.image || undefined} color={data.branding.accentColor} className="size-9 text-xs" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink-strong">{data.profile.name}</p>
-          <p className="truncate text-xs text-muted">{data.profile.email}</p>
+          <p className="truncate text-sm font-semibold text-ink-strong">{name}</p>
+          <p className="truncate text-xs text-muted">{email}</p>
         </div>
       </div>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn btn-ghost flex-1 px-2 py-1.5 text-xs"
-          onClick={() => {
-            if (confirm("Reset all demo data to the original mock data?")) void resetDemo();
-          }}
-        >
-          <RotateCcw className="size-3.5" /> Reset demo
-        </button>
-        <Link href="/" className="btn btn-ghost flex-1 px-2 py-1.5 text-xs">
-          <LogOut className="size-3.5" /> Sign out
-        </Link>
-      </div>
+      <button type="button" className="btn btn-secondary w-full py-2 text-sm" onClick={() => void signOut({ redirectTo: "/login" })}>
+        <LogOut className="size-4" /> Sign out
+      </button>
     </div>
   );
 }
