@@ -67,9 +67,8 @@ All variables are listed with comments in [`.env.example`](.env.example). `.env`
 | --- | --- | --- |
 | `DATABASE_URL` | yes | PostgreSQL connection string |
 | `AUTH_SECRET` | yes | Signs session tokens. Generate with `npx auth secret` or `openssl rand -base64 32` |
-| `AUTH_URL` | production | Public URL of the app, used for OAuth callbacks |
-| `NEXT_PUBLIC_APP_URL` | recommended | Public URL used in booking links |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Enables "Continue with Google". Redirect URI: `{AUTH_URL}/api/auth/callback/google` |
+| `AUTH_URL` | optional | Public URL of the app. Not needed on Vercel: Auth.js reads it from each request (`trustHost`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Enables "Continue with Google". Redirect URI: `https://<your-domain>/api/auth/callback/google` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | for seeding | The first admin account. Password: 10+ characters with upper and lower case letters and a number |
 | `ADMIN_NAME`, `ADMIN_USERNAME` | optional | Defaults: "SlotFlow Admin", `admin` |
 
@@ -89,7 +88,7 @@ The seed never contains a password: it reads the admin's credentials from the en
 ### Deploying to Vercel
 
 1. Create a hosted database (Supabase or Neon). With its URL in your local `.env`, run `npm run db:deploy` and `npm run db:seed` once from your machine.
-2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL`, `AUTH_SECRET` (a new one, not your local value), `AUTH_URL` and `NEXT_PUBLIC_APP_URL` (your Vercel URL), plus the Google variables if you use Google sign-in. On Supabase, use the **Transaction pooler** URL (port 6543) for Vercel's `DATABASE_URL`: it suits serverless functions and works with SlotFlow's driver.
+2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL` and `AUTH_SECRET` (a new one, not your local value), plus the Google variables if you use Google sign-in. On Supabase, use the **Transaction pooler** URL (port 6543) for Vercel's `DATABASE_URL`: it suits serverless functions and works with SlotFlow's driver.
    Set Vercel → Settings → Functions → Region to the one nearest your database (for Supabase `eu-west-1`, Dublin `dub1`).
 3. Redeploy. The build runs `prisma generate` automatically. Run `npm run db:deploy` again whenever a new migration is added.
 
@@ -99,7 +98,7 @@ The seed never contains a password: it reads the admin's credentials from the en
 2. Click **Load unpacked** and select the `extension/` folder.
 3. Pin SlotFlow from the puzzle-piece menu.
 
-The popup links to `http://localhost:3000`. Change `SLOTFLOW_URL` at the top of `extension/popup.js` for another host.
+The popup loads your event types from <https://slotflow-scheduler.vercel.app> with the SlotFlow session already in your browser (sign in on the site first). For another host, change `SLOTFLOW_URL` in `extension/popup.js` and `host_permissions` in `extension/manifest.json`.
 
 ## Project structure
 
@@ -233,7 +232,7 @@ Done in Part 1: database and migrations, admin seed, real auth with RBAC, route 
 - [ ] Render dashboard data on the server and drop `BrowserOnly` / `instant = false` where possible.
 - [ ] `generateMetadata` for public booking pages (host name, event title, Open Graph image).
 - [ ] Avatar uploads (Supabase Storage or Vercel Blob) instead of a URL field.
-- [ ] Extension: sign in, fetch live event types, configurable `SLOTFLOW_URL`.
+- [ ] Extension: options page for `SLOTFLOW_URL`; Chrome Web Store listing.
 
 ### Environment variables Part 2 will add
 

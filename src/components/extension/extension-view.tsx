@@ -36,9 +36,8 @@ export function ExtensionView() {
             ))}
           </ol>
           <p className="prose-justify mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-            The Phase 1 popup ships with the same demo event types as this dashboard and points at
-            http://localhost:3000. In Phase 2 it will sign in with your SlotFlow account and load your
-            live event types.
+            The popup loads your live event types from slotflow-scheduler.vercel.app using the SlotFlow
+            sign-in already in your browser. If you&apos;re signed out, it shows a Sign in button.
           </p>
         </div>
 

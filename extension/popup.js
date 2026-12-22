@@ -1,20 +1,18 @@
 // SlotFlow popup (Manifest V3). Plain JS, no build step.
 //
-// Phase 1 uses the same mock event types as the web app.
-// Phase 2: fetch them from `${SLOTFLOW_URL}/api/event-types` with the user's session.
+// Loads the signed-in user's event types from the SlotFlow API using the
+// browser's existing SlotFlow session (the manifest's host_permissions let
+// the popup send that cookie). Signed out: shows a Sign in button.
+// For another deployment, change SLOTFLOW_URL here and host_permissions in manifest.json.
 
-const SLOTFLOW_URL = "http://localhost:3000";
+const SLOTFLOW_URL = "https://slotflow-scheduler.vercel.app";
 
-const USER = { name: "Hussain Abbas", username: "hussain" };
+const LOCATION_LABELS = { google_meet: "Google Meet", in_person: "In person", phone: "Phone call" };
 
-const EVENT_TYPES = [
-  { title: "15-min Quick Chat", slug: "quick-chat", duration: 15, location: "Google Meet", active: true },
-  { title: "30-min Discovery Call", slug: "discovery-call", duration: 30, location: "Google Meet", active: true },
-  { title: "60-min Strategy Session", slug: "strategy-session", duration: 60, location: "Google Meet", active: true },
-];
-
-function bookingLink(slug) {
-  return `${SLOTFLOW_URL}/${USER.username}/${slug}`;
+function openTab(path) {
+  const url = `${SLOTFLOW_URL}${path}`;
+  if (typeof chrome !== "undefined" && chrome.tabs) chrome.tabs.create({ url });
+  else window.open(url, "_blank");
 }
 
 async function copy(text) {
@@ -32,18 +30,35 @@ async function copy(text) {
   }
 }
 
-function render() {
-  document.getElementById("user").textContent = USER.name;
+function showMessage(text) {
+  const empty = document.getElementById("empty");
+  empty.textContent = text;
+  empty.hidden = false;
+}
+
+function setFooter(label, path) {
+  const button = document.getElementById("open-dashboard");
+  button.textContent = label;
+  button.onclick = () => openTab(path);
+}
+
+function renderList(username, eventTypes) {
   const list = document.getElementById("event-list");
-  const active = EVENT_TYPES.filter((e) => e.active);
-  document.getElementById("empty").hidden = active.length > 0;
+  list.replaceChildren();
+  const active = eventTypes.filter((e) => e.active);
+  if (active.length === 0) {
+    showMessage("No active event types yet. Create one in your dashboard.");
+    return;
+  }
+  document.getElementById("hint").hidden = false;
 
   for (const et of active) {
+    const link = `${SLOTFLOW_URL}/${username}/${et.slug}`;
     const li = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "item";
-    button.title = bookingLink(et.slug);
+    button.title = link;
     button.innerHTML = `
       <span class="dot" aria-hidden="true"></span>
       <span class="meta">
@@ -52,11 +67,12 @@ function render() {
       </span>
       <span class="action">Copy link</span>`;
     button.querySelector(".title").textContent = et.title;
-    button.querySelector(".sub").textContent = `${et.duration} min · ${et.location} · /${USER.username}/${et.slug}`;
+    button.querySelector(".sub").textContent =
+      `${et.durationMinutes} min · ${LOCATION_LABELS[et.locationKind] ?? ""} · /${username}/${et.slug}`;
 
     let timer;
     button.addEventListener("click", async () => {
-      const ok = await copy(bookingLink(et.slug));
+      const ok = await copy(link);
       const action = button.querySelector(".action");
       action.textContent = ok ? "Copied!" : "Copy failed";
       button.classList.toggle("copied", ok);
@@ -70,12 +86,30 @@ function render() {
     li.appendChild(button);
     list.appendChild(li);
   }
-
-  document.getElementById("open-dashboard").addEventListener("click", () => {
-    const url = `${SLOTFLOW_URL}/dashboard`;
-    if (typeof chrome !== "undefined" && chrome.tabs) chrome.tabs.create({ url });
-    else window.open(url, "_blank");
-  });
 }
 
-document.addEventListener("DOMContentLoaded", render);
+async function load() {
+  setFooter("Open Dashboard", "/dashboard");
+  showMessage("Loading your event types…");
+  try {
+    const res = await fetch(`${SLOTFLOW_URL}/api/dashboard`, { credentials: "include", cache: "no-store" });
+    if (res.status === 401) {
+      showMessage("Sign in to SlotFlow to see your booking links, then open this popup again.");
+      setFooter("Sign in", "/login");
+      return;
+    }
+    if (res.status === 403) {
+      showMessage("Your SlotFlow account is suspended.");
+      return;
+    }
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    document.getElementById("user").textContent = data.profile.name;
+    document.getElementById("empty").hidden = true;
+    renderList(data.profile.username, data.eventTypes);
+  } catch {
+    showMessage("Couldn't reach SlotFlow. Check your connection and try again.");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", load);
