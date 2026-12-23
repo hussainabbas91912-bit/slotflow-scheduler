@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import type { GoogleCalendarIntegration } from "@/types";
@@ -23,45 +24,62 @@ function GoogleCalendarIcon({ className = "size-10" }: { className?: string }) {
   );
 }
 
+/** Messages for ?calendar=… after the OAuth round trip. */
+const CALENDAR_NOTICES: Record<string, { ok: boolean; text: string }> = {
+  connected: { ok: true, text: "Google Calendar is connected. New bookings will appear on your calendar." },
+  denied: { ok: false, text: "Google Calendar wasn't connected because access was cancelled." },
+  invalid_state: { ok: false, text: "That connection attempt expired. Please try again." },
+  missing_permissions: { ok: false, text: "SlotFlow needs permission to manage calendar events. Please connect again and allow all requested access." },
+  not_configured: { ok: false, text: "Google Calendar isn't set up on this server yet (missing Google OAuth client)." },
+  error: { ok: false, text: "Google Calendar couldn't be connected. Please try again." },
+};
+
 export function IntegrationsView() {
-  const { data, saveIntegration } = useStore();
+  const { data, saveIntegration, syncIntegration } = useStore();
   const g = data.integration;
+  const params = useSearchParams();
+  const notice = CALENDAR_NOTICES[params.get("calendar") ?? ""];
+  const configured = g.configured !== false;
   const [busy, setBusy] = useState<"connect" | "sync" | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const set = (patch: Partial<GoogleCalendarIntegration>) => saveIntegration({ ...g, ...patch });
 
-  async function connect() {
-    // TODO(phase-2): redirect to Google OAuth consent (calendar.events + calendar.readonly scopes).
+  function connect() {
+    // Full-page redirect to Google's consent screen (calendar.events + calendar.readonly).
     setBusy("connect");
-    await new Promise((r) => setTimeout(r, 900));
-    await set({
-      connected: true,
-      accountEmail: `${data.profile.username}.calendar@gmail.com`,
-      syncEnabled: true,
-      conflictCheck: true,
-      autoCreateMeet: true,
-      lastSyncedAt: new Date().toISOString(),
-    });
-    setBusy(null);
+    // An API route that redirects to Google, so it needs a real page navigation, not the router.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/api/integrations/google/connect");
   }
 
   async function syncNow() {
     setBusy("sync");
-    await new Promise((r) => setTimeout(r, 700));
-    await set({ lastSyncedAt: new Date().toISOString() });
+    await syncIntegration();
     setBusy(null);
   }
 
   const settings: { key: "syncEnabled" | "conflictCheck" | "autoCreateMeet"; title: string; body: string }[] = [
-    { key: "syncEnabled", title: "Sync bookings to Google Calendar", body: "New, rescheduled and cancelled meetings are mirrored to your calendar." },
-    { key: "conflictCheck", title: "Check for conflicts", body: "Hide booking slots that clash with busy events on your Google Calendar (demo: a 9:00–9:30 weekday stand-up)." },
-    { key: "autoCreateMeet", title: "Auto-create Google Meet links", body: "Every Google Meet event type gets a unique Meet link when it is booked." },
+    { key: "syncEnabled", title: "Add bookings to Google Calendar", body: "New meetings appear on your calendar; reschedules move them and cancellations remove them." },
+    { key: "conflictCheck", title: "Check for conflicts", body: "Hide booking slots that clash with busy events on your Google Calendar." },
+    { key: "autoCreateMeet", title: "Auto-create Google Meet links", body: "Google Meet event types get a unique Meet link on every booking (needs the calendar sync above)." },
   ];
 
   return (
     <section className="space-y-6">
       <PageHeader title="Integrations" description="Connect the tools you already use. More integrations arrive after launch." />
+
+      {notice && (
+        <p
+          role={notice.ok ? "status" : "alert"}
+          className={cn(
+            "max-w-3xl rounded-lg border px-3 py-2 text-sm",
+            notice.ok ? "border-[#bfe0ca] bg-success-soft text-success" : "border-[#ecc8bf] bg-danger-soft text-danger",
+          )}
+        >
+          {notice.text}
+        </p>
+      )}
 
       <div className="card max-w-3xl">
         <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
@@ -82,7 +100,9 @@ export function IntegrationsView() {
             <p className="mt-1 text-sm text-muted">
               {g.connected
                 ? <>Signed in as <strong className="text-ink">{g.accountEmail}</strong>{g.lastSyncedAt && <> · last synced {formatDistanceToNow(new Date(g.lastSyncedAt), { addSuffix: true })}</>}</>
-                : "Connect your Google account to sync bookings, avoid double-booking and add Meet links."}
+                : configured
+                  ? "Connect your Google account to add bookings to your calendar, avoid double-booking and create Meet links."
+                  : "Not available yet: the server has no Google OAuth client configured (see README)."}
             </p>
           </div>
           <div className="flex gap-2">
@@ -96,7 +116,7 @@ export function IntegrationsView() {
                 </button>
               </>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={connect} disabled={busy !== null}>
+              <button type="button" className="btn btn-primary" onClick={connect} disabled={busy !== null || !configured}>
                 {busy === "connect" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                 Connect Google Calendar
               </button>
@@ -110,7 +130,13 @@ export function IntegrationsView() {
                 <p className="text-sm font-semibold text-ink-strong">{title}</p>
                 <p className="text-xs text-muted">{body}</p>
               </div>
-              <Toggle label={title} srOnlyLabel checked={g.connected && g[key]} disabled={!g.connected} onChange={(v) => void set({ [key]: v })} />
+              <Toggle
+                label={title}
+                srOnlyLabel
+                checked={g.connected && g[key] && (key !== "autoCreateMeet" || g.syncEnabled)}
+                disabled={!g.connected || (key === "autoCreateMeet" && !g.syncEnabled)}
+                onChange={(v) => void set({ [key]: v })}
+              />
             </li>
           ))}
         </ul>
@@ -146,7 +172,7 @@ export function IntegrationsView() {
         }
       >
         <p className="text-sm text-ink">
-          SlotFlow will stop checking your calendar for conflicts and new bookings won&apos;t be added to Google Calendar. Existing events stay where they are.
+          SlotFlow will stop checking your calendar for conflicts, new bookings won&apos;t be added to Google Calendar and SlotFlow&apos;s access is revoked at Google. Existing events stay where they are.
         </p>
       </Modal>
     </section>

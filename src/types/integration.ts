@@ -8,4 +8,6 @@ export interface GoogleCalendarIntegration {
   /** Generate a Google Meet link for every new booking. */
   autoCreateMeet: boolean;
   lastSyncedAt: string | null;
+  /** False when the server has no Google OAuth client configured. */
+  configured?: boolean;
 }

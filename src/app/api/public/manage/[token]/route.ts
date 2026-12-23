@@ -2,6 +2,7 @@ import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
 import { appUrl } from "@/lib/server/app-url";
 import { sendBookingEmails } from "@/lib/server/booking-emails";
+import { syncCancelled, syncMoved } from "@/lib/server/calendar-sync";
 import { toBooking } from "@/lib/server/mappers";
 import { findBookingByToken } from "@/lib/server/manage-token";
 import { publicBookingContext } from "@/lib/server/public-context";
@@ -56,6 +57,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       where: { id: booking.id },
       data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: input.reason || null },
     });
+    await syncCancelled(row, booking.host);
     await sendBookingEmails("cancelled", { ...row, host: booking.host }, { baseUrl: appUrl(req), actor: "invitee" });
     return json({ booking: toBooking(row) });
   }
@@ -78,6 +80,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       },
     });
   });
+  await syncMoved(row, host);
   await sendBookingEmails("rescheduled", { ...row, host }, {
     baseUrl: appUrl(req),
     manageToken: token,

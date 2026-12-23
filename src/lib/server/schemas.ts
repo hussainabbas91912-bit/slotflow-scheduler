@@ -37,7 +37,16 @@ export const eventTypeCreateSchema = z
   .refine((v) => v.locationKind === "google_meet" || v.locationDetails.length > 0, {
     message: "Add an address or phone number.",
     path: ["locationDetails"],
+  })
+  .refine((v) => v.locationKind !== "google_meet" || !v.locationDetails || isHttpsUrl(v.locationDetails), {
+    message: "The fallback meeting link must be a full https:// link.",
+    path: ["locationDetails"],
   });
+
+/** Google Meet event types may keep an optional fallback join link in locationDetails. */
+function isHttpsUrl(v: string): boolean {
+  return /^https:\/\/[^\s]+\.[^\s]+$/.test(v);
+}
 
 export const eventTypeUpdateSchema = z
   .object({
@@ -52,7 +61,11 @@ export const eventTypeUpdateSchema = z
     active: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, "Nothing to update.");
+  .refine((v) => Object.keys(v).length > 0, "Nothing to update.")
+  .refine((v) => v.locationKind !== "google_meet" || !v.locationDetails || isHttpsUrl(v.locationDetails), {
+    message: "The fallback meeting link must be a full https:// link.",
+    path: ["locationDetails"],
+  });
 
 const rangeSchema = z.object({ start: HHMM, end: HHMM }).refine((r) => r.end > r.start, "End must be after start.");
 
@@ -116,6 +129,7 @@ export const integrationSchema = z.object({
   conflictCheck: z.boolean(),
   autoCreateMeet: z.boolean(),
   lastSyncedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  configured: z.boolean().optional(),
 });
 
 export const publicBookingSchema = z.object({

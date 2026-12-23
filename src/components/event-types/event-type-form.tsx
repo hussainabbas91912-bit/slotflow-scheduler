@@ -59,6 +59,8 @@ function EventTypeFormInner({ open, onClose, editing, username, takenSlugs, onSu
     if (!form.durationMinutes || form.durationMinutes < 5 || form.durationMinutes > 480) next.durationMinutes = "Duration must be between 5 and 480 minutes.";
     if (form.locationKind !== "google_meet" && !form.locationDetails.trim())
       next.locationDetails = form.locationKind === "phone" ? "Add the phone number to call." : "Add an address.";
+    if (form.locationKind === "google_meet" && form.locationDetails.trim() && !/^https:\/\/\S+\.\S+$/.test(form.locationDetails.trim()))
+      next.locationDetails = "Use a full https:// link, or leave it empty.";
     setErrors(next);
     if (Object.keys(next).length) return;
     setSaving(true);
@@ -184,9 +186,29 @@ function EventTypeFormInner({ open, onClose, editing, username, takenSlugs, onSu
               label="Use Google Meet"
               srOnlyLabel
               checked={form.locationKind === "google_meet"}
-              onChange={(on) => set("locationKind", on ? "google_meet" : "in_person")}
+              onChange={(on) => {
+                set("locationKind", on ? "google_meet" : "in_person");
+                set("locationDetails", "");
+              }}
             />
           </div>
+          {form.locationKind === "google_meet" && (
+            <div className="mt-4">
+              <label htmlFor="et-meet-fallback" className="label">Fallback meeting link (optional)</label>
+              <input
+                id="et-meet-fallback"
+                className="input"
+                inputMode="url"
+                value={form.locationDetails}
+                placeholder="https://meet.google.com/abc-defg-hij"
+                onChange={(e) => set("locationDetails", e.target.value)}
+              />
+              <p className="mt-1 text-xs text-muted">
+                With Google Calendar connected, every booking gets its own Meet link. Otherwise this link is sent to invitees.
+              </p>
+              {errors.locationDetails && <p className="mt-1 text-xs text-danger">{errors.locationDetails}</p>}
+            </div>
+          )}
           {form.locationKind !== "google_meet" && (
             <div className="mt-4 grid gap-3 sm:grid-cols-[9rem_1fr]">
               <div>

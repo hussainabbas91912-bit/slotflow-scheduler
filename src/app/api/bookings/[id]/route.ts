@@ -2,6 +2,7 @@ import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody, requireUser } from "@/lib/server/api";
 import { appUrl } from "@/lib/server/app-url";
 import { sendBookingEmails } from "@/lib/server/booking-emails";
+import { syncCancelled, syncMoved } from "@/lib/server/calendar-sync";
 import { toBooking } from "@/lib/server/mappers";
 import { bookingActionSchema } from "@/lib/server/schemas";
 import { assertSlotAvailable, withSlotLock } from "@/lib/server/scheduling";
@@ -23,6 +24,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       where: { id },
       data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: input.reason || null },
     });
+    await syncCancelled(row, user);
     await sendBookingEmails("cancelled", { ...row, host: user }, { baseUrl: appUrl(req), actor: "host" });
     return json({ booking: toBooking(row) });
   }
@@ -50,6 +52,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       },
     });
   });
+  await syncMoved(row, user);
   // The invitee gets a fresh manage link (the old one is replaced).
   await sendBookingEmails("rescheduled", { ...row, host: user }, { baseUrl: appUrl(req), actor: "host", previousStart: booking.startTimeUtc });
   return json({ booking: toBooking(row) });

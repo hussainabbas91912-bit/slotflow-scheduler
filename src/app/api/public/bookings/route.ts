@@ -2,6 +2,7 @@ import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
 import { appUrl } from "@/lib/server/app-url";
 import { sendBookingEmails } from "@/lib/server/booking-emails";
+import { syncCreated } from "@/lib/server/calendar-sync";
 import { toBooking } from "@/lib/server/mappers";
 import { manageUrl, newManageToken } from "@/lib/server/manage-token";
 import { publicBookingSchema } from "@/lib/server/schemas";
@@ -59,6 +60,8 @@ export const POST = handle(async (req: Request) => {
   });
 
   const base = appUrl(req);
-  await sendBookingEmails("confirmed", { ...booking, host }, { baseUrl: base, manageToken: token });
-  return json({ booking: { ...toBooking(booking), manageUrl: manageUrl(base, token) } }, 201);
+  // Host's Google Calendar event + real Meet link (if connected), then both emails with that link.
+  const synced = await syncCreated(booking, host, base);
+  await sendBookingEmails("confirmed", { ...synced, host }, { baseUrl: base, manageToken: token });
+  return json({ booking: { ...toBooking(synced), manageUrl: manageUrl(base, token) } }, 201);
 });

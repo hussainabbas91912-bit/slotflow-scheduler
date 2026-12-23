@@ -27,6 +27,8 @@ export interface DataSource {
 
   saveAvailability(availability: Availability): Promise<Availability>;
   saveIntegration(integration: GoogleCalendarIntegration): Promise<GoogleCalendarIntegration>;
+  /** Re-check the Google Calendar connection now. */
+  syncIntegration(): Promise<GoogleCalendarIntegration>;
   saveBranding(branding: Branding): Promise<Branding>;
 
   /** Public, unauthenticated: data for /{username}/{eventSlug}. Null when not found or inactive. */

@@ -27,6 +27,7 @@ interface StoreValue {
   rescheduleBooking(id: string, newStartTime: string): Promise<Booking | null>;
   saveAvailability(availability: Availability): Promise<boolean>;
   saveIntegration(integration: GoogleCalendarIntegration): Promise<boolean>;
+  syncIntegration(): Promise<boolean>;
   saveBranding(branding: Branding): Promise<boolean>;
 }
 
@@ -120,6 +121,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saveIntegration: (integration) =>
         attempt(async () => {
           const i = await dataSource.saveIntegration(integration);
+          patch((d) => ({ ...d, integration: i }));
+          return true;
+        }, false),
+      syncIntegration: () =>
+        attempt(async () => {
+          const i = await dataSource.syncIntegration();
           patch((d) => ({ ...d, integration: i }));
           return true;
         }, false),

@@ -124,5 +124,6 @@ export function toIntegration(c: CalendarConnection | null): GoogleCalendarInteg
     conflictCheck: c?.conflictCheck ?? true,
     autoCreateMeet: c?.autoMeetEnabled ?? true,
     lastSyncedAt: c?.lastSyncedAt?.toISOString() ?? null,
+    configured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
   };
 }

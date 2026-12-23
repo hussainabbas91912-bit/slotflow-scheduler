@@ -26,7 +26,8 @@ export const POST = handle(async (req: Request) => {
       bufferBefore: input.bufferBeforeMinutes,
       bufferAfter: input.bufferAfterMinutes,
       locationType: LOCATION_TO_DB[input.locationKind],
-      locationDetails: input.locationKind === "google_meet" ? "" : input.locationDetails,
+      // For Google Meet this is the optional fallback join link (validated as https).
+      locationDetails: input.locationDetails,
       isActive: input.active,
     },
   });

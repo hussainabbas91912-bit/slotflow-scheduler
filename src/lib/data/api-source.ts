@@ -58,6 +58,8 @@ export const apiSource: DataSource = {
         json: { connected: i.connected, syncEnabled: i.syncEnabled, conflictCheck: i.conflictCheck, autoCreateMeet: i.autoCreateMeet, lastSyncedAt: i.lastSyncedAt },
       })
     ).integration,
+  syncIntegration: async () =>
+    (await request<{ integration: GoogleCalendarIntegration }>("/api/integrations/google/sync", { method: "POST" })).integration,
   saveBranding: async (b) =>
     (
       await request<{ branding: Branding }>("/api/profile", {

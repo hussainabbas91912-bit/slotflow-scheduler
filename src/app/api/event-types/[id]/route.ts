@@ -28,6 +28,10 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   }
   const locationKind = input.locationKind;
   const locationDetails = input.locationDetails ?? current.locationDetails;
+  const isMeet = (locationKind ?? (current.locationType === "GOOGLE_MEET" ? "google_meet" : undefined)) === "google_meet";
+  if (isMeet && input.locationDetails && !/^https:\/\/\S+\.\S+$/.test(input.locationDetails)) {
+    throw new ApiError(400, "Invalid request.", { locationDetails: ["The fallback meeting link must be a full https:// link."] });
+  }
   if (locationKind && locationKind !== "google_meet" && !locationDetails.trim()) {
     throw new ApiError(400, "Invalid request.", { locationDetails: ["Add an address or phone number."] });
   }
@@ -42,7 +46,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       bufferBefore: input.bufferBeforeMinutes,
       bufferAfter: input.bufferAfterMinutes,
       locationType: locationKind ? LOCATION_TO_DB[locationKind] : undefined,
-      locationDetails: locationKind === "google_meet" ? "" : input.locationDetails,
+      // Switching to Google Meet drops an old address/phone unless a fallback link is sent.
+      locationDetails: locationKind === "google_meet" ? (input.locationDetails ?? "") : input.locationDetails,
       isActive: input.active,
     },
   });

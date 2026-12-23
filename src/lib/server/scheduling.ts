@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getSlotsForDate, type BusyBlock, type SlotRules } from "@/lib/scheduling/slots";
 import { ApiError } from "./api";
 import { db } from "./db";
+import { calendarBusy } from "./calendar-sync";
 import { toAvailability } from "./mappers";
 
 type Tx = Prisma.TransactionClient;
@@ -32,9 +33,8 @@ export async function busyBlocks(tx: Tx, hostId: string, excludeBookingId?: stri
  * Busy times from the host's connected calendar (Google), as blocks without buffers.
  * Fails open: if the calendar can't be reached, SlotFlow's own bookings still apply.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- implemented with Google Calendar in the integrations step
-export async function externalBusy(_hostId: string, _from: Date, _to: Date): Promise<BusyBlock[]> {
-  return [];
+export function externalBusy(hostId: string, from: Date, to: Date): Promise<BusyBlock[]> {
+  return calendarBusy(hostId, from, to);
 }
 
 export function eventRules(e: { durationMinutes: number; bufferBefore: number; bufferAfter: number }): SlotRules {
