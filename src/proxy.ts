@@ -8,13 +8,17 @@ import { auth } from "@/auth";
  * - /dashboard/*  signed-in users only → otherwise /login?callbackUrl=…
  * - /admin/*      role ADMIN only      → signed-out: /login, others: /403
  * - /login, /signup  signed-in users go straight to their dashboard
+ * - /verify-email  signed-in users whose email isn't verified yet; everyone
+ *   unverified is sent here from /dashboard and /admin (APIs return 403 too)
  */
 export default auth((req) => {
   const { pathname, search } = req.nextUrl;
   const user = req.auth?.user;
 
+  const home = user?.role === "ADMIN" ? "/admin" : "/dashboard";
+
   if (pathname === "/login" || pathname === "/signup") {
-    if (user) return NextResponse.redirect(new URL(user.role === "ADMIN" ? "/admin" : "/dashboard", req.url));
+    if (user) return NextResponse.redirect(new URL(user.verified ? home : "/verify-email", req.url));
     return NextResponse.next();
   }
 
@@ -24,6 +28,11 @@ export default auth((req) => {
     return NextResponse.redirect(login);
   }
 
+  if (pathname === "/verify-email") {
+    return user.verified ? NextResponse.redirect(new URL(home, req.url)) : NextResponse.next();
+  }
+  if (!user.verified) return NextResponse.redirect(new URL("/verify-email", req.url));
+
   if (pathname.startsWith("/admin") && user.role !== "ADMIN") {
     return NextResponse.rewrite(new URL("/403", req.url), { status: 403 });
   }
@@ -32,5 +41,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*", "/login", "/signup"],
+  matcher: ["/dashboard/:path*", "/admin/:path*", "/login", "/signup", "/verify-email"],
 };

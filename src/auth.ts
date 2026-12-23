@@ -56,6 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           status: user.status,
           username: user.username,
+          verified: Boolean(user.emailVerified),
         };
       },
     }),
@@ -115,17 +116,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.uid = user.id;
         token.checkedAt = 0; // force a fresh read below (OAuth users have no role on `user`)
       }
-      const stale = !token.checkedAt || Date.now() - token.checkedAt > RECHECK_MS || trigger === "update";
+      const stale =
+        !token.checkedAt || token.verified === undefined || Date.now() - token.checkedAt > RECHECK_MS || trigger === "update";
       if (token.uid && stale) {
         const fresh = await db.user.findUnique({
           where: { id: token.uid },
-          select: { role: true, status: true, username: true, name: true, avatarUrl: true, image: true },
+          select: { role: true, status: true, username: true, name: true, avatarUrl: true, image: true, emailVerified: true },
         });
         // Deleted or suspended users lose their session on the next check.
         if (!fresh || fresh.status === "SUSPENDED") return null;
         token.role = fresh.role;
         token.status = fresh.status;
         token.username = fresh.username;
+        token.verified = Boolean(fresh.emailVerified);
         token.name = fresh.name;
         token.picture = fresh.avatarUrl ?? fresh.image;
         token.checkedAt = Date.now();
@@ -138,6 +141,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.role = token.role ?? "USER";
         session.user.status = token.status ?? "ACTIVE";
         session.user.username = token.username ?? null;
+        session.user.verified = token.verified ?? false;
       }
       return session;
     },

@@ -55,14 +55,18 @@ export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T>
 
 /**
  * The signed-in user, re-read from the database on every call so a suspended,
- * demoted or deleted user is rejected immediately. 401 when signed out.
+ * demoted or deleted user is rejected immediately. 401 when signed out, 403
+ * when suspended or (unless allowUnverified) the email isn't verified yet.
  */
-export async function requireUser() {
+export async function requireUser(opts: { allowUnverified?: boolean } = {}) {
   const session = await auth();
   if (!session?.user?.id) throw new ApiError(401, "You need to sign in.");
   const user = await db.user.findUnique({ where: { id: session.user.id } });
   if (!user) throw new ApiError(401, "Your account no longer exists.");
   if (user.status === "SUSPENDED") throw new ApiError(403, "Your account is suspended.");
+  if (!user.emailVerified && !opts.allowUnverified) {
+    throw new ApiError(403, "Please verify your email address first.", { code: ["email_unverified"] });
+  }
   return user;
 }
 

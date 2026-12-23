@@ -10,6 +10,8 @@ declare module "next-auth" {
       role: AppRole;
       status: AppStatus;
       username: string | null;
+      /** Email verified (Google accounts always; email sign-ups after the 6-digit code). */
+      verified: boolean;
     } & DefaultSession["user"];
   }
 
@@ -17,6 +19,7 @@ declare module "next-auth" {
     role?: AppRole;
     status?: AppStatus;
     username?: string | null;
+    verified?: boolean;
   }
 }
 
@@ -26,6 +29,7 @@ declare module "@auth/core/jwt" {
     role?: AppRole;
     status?: AppStatus;
     username?: string | null;
+    verified?: boolean;
     /** When the role/status were last re-read from the database (ms). */
     checkedAt?: number;
   }

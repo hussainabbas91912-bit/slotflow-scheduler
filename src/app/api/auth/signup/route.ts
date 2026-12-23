@@ -4,6 +4,7 @@ import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
 import { DEFAULT_AVAILABILITY, DEFAULT_INTAKE_QUESTIONS, PASSWORD_RULE } from "@/lib/server/defaults";
 import { isUsernameAllowed } from "@/lib/server/usernames";
+import { issueCode } from "@/lib/server/verification";
 
 const signupSchema = z.object({
   name: z.string().trim().min(2, "Please enter your full name.").max(80),
@@ -28,7 +29,10 @@ const signupSchema = z.object({
     .default("UTC"),
 });
 
-/** POST /api/auth/signup — create an account. The client signs in afterwards. */
+/**
+ * POST /api/auth/signup — create an unverified account and email a 6-digit code.
+ * The client signs in afterwards and is sent to /verify-email.
+ */
 export const POST = handle(async (req: Request) => {
   const input = await parseBody(req, signupSchema);
 
@@ -46,12 +50,14 @@ export const POST = handle(async (req: Request) => {
       email: input.email,
       username: input.username,
       passwordHash,
+      emailVerified: null,
       timezone: input.timezone,
       intakeQuestions: DEFAULT_INTAKE_QUESTIONS,
       availabilityRules: { createMany: { data: DEFAULT_AVAILABILITY } },
     },
-    select: { id: true, email: true, username: true },
+    select: { id: true, email: true, username: true, name: true },
   });
 
-  return json({ user }, 201);
+  await issueCode(user, { enforceLimits: false });
+  return json({ user: { id: user.id, email: user.email, username: user.username }, verificationRequired: true }, 201);
 });

@@ -44,14 +44,15 @@ export function AuthForm({ mode, googleEnabled }: { mode: Mode; googleEnabled: b
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState<"email" | "google" | null>(null);
 
-  async function credentialsSignIn() {
+  async function credentialsSignIn(next?: string) {
     const res = await signIn("credentials", { email, password, redirect: false });
     if (!res || res.error) {
       setError(AUTH_ERROR_MESSAGES[res?.code ?? ""] ?? AUTH_ERROR_MESSAGES.credentials);
       setPending(null);
       return;
     }
-    router.replace(safeCallbackUrl("/dashboard"));
+    // Unverified accounts are sent on to /verify-email by the proxy.
+    router.replace(next ?? safeCallbackUrl("/dashboard"));
     router.refresh();
   }
 
@@ -83,7 +84,7 @@ export function AuthForm({ mode, googleEnabled }: { mode: Mode; googleEnabled: b
         return;
       }
     }
-    await credentialsSignIn();
+    await credentialsSignIn(isSignup ? "/verify-email" : undefined);
   }
 
   async function onGoogle() {
