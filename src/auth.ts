@@ -5,7 +5,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/server/db";
-import { DEFAULT_AVAILABILITY } from "@/lib/server/defaults";
+import { DEFAULT_AVAILABILITY, DEFAULT_INTAKE_QUESTIONS } from "@/lib/server/defaults";
 import { generateUsername } from "@/lib/server/usernames";
 
 /** Shown on the login page as ?code=suspended. Only raised after the password matched. */
@@ -64,23 +64,45 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           Google({
             clientId: process.env.GOOGLE_CLIENT_ID,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            // "Continue with Google" also works for an existing email/password account
+            // with the same address. Safe because signIn() below only accepts emails
+            // Google has verified, and linkAccount() removes a password set by anyone
+            // who registered that address without proving they own it.
+            allowDangerousEmailAccountLinking: true,
           }),
         ]
       : []),
   ],
   events: {
-    // OAuth sign-ups: give the new account a username and default working hours.
+    // Google sign-ups (the adapter creates the row): role USER and status ACTIVE come
+    // from the schema defaults. Add a username, default questions and Mon–Fri 9–5 hours,
+    // and mark the email verified (signIn() only lets Google-verified emails through).
     async createUser({ user }) {
       if (!user.id) return;
       const username = await generateUsername(user.name || user.email || "user");
-      await db.user.update({ where: { id: user.id }, data: { username } });
+      await db.user.update({
+        where: { id: user.id },
+        data: { username, emailVerified: new Date(), intakeQuestions: DEFAULT_INTAKE_QUESTIONS },
+      });
       await db.availabilityRule.createMany({
         data: DEFAULT_AVAILABILITY.map((r) => ({ ...r, userId: user.id! })),
       });
     },
+    // Google linked to an existing account. If that account never verified its email,
+    // its password may belong to someone else who registered the address first:
+    // drop it and mark the email verified (the Google owner proved the address).
+    async linkAccount({ user, account }) {
+      if (account.provider !== "google" || !user.id) return;
+      const existing = await db.user.findUnique({ where: { id: user.id }, select: { emailVerified: true } });
+      if (existing && !existing.emailVerified) {
+        await db.user.update({ where: { id: user.id }, data: { emailVerified: new Date(), passwordHash: null } });
+      }
+    },
   },
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
+      // Only accept Google accounts whose email Google has verified (needed for safe linking).
+      if (account?.provider === "google" && profile?.email_verified !== true) return "/login?code=google_unverified";
       // Credentials already checked status in authorize(); block suspended OAuth users here.
       if (account?.provider !== "credentials" && user.email) {
         const existing = await db.user.findUnique({ where: { email: user.email }, select: { status: true } });

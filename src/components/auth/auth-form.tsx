@@ -19,7 +19,10 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Incorrect email or password.",
   credentials: "Incorrect email or password.",
   OAuthAccountNotLinked: "This email is already registered with a password. Sign in with your email and password.",
+  google_unverified: "Google hasn't verified this email address yet. Verify it with Google, or sign up with email and a password.",
   AccessDenied: "Access denied.",
+  OAuthCallbackError: "Google sign-in was cancelled or failed. Please try again.",
+  Configuration: "Sign-in is temporarily unavailable. Please try again later.",
 };
 
 /** Only allow same-site relative redirects after sign-in. */
