@@ -1,6 +1,7 @@
 import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
 import { appUrl } from "@/lib/server/app-url";
+import { sendBookingEmails } from "@/lib/server/booking-emails";
 import { toBooking } from "@/lib/server/mappers";
 import { manageUrl, newManageToken } from "@/lib/server/manage-token";
 import { publicBookingSchema } from "@/lib/server/schemas";
@@ -57,5 +58,7 @@ export const POST = handle(async (req: Request) => {
     });
   });
 
-  return json({ booking: { ...toBooking(booking), manageUrl: manageUrl(appUrl(req), token) } }, 201);
+  const base = appUrl(req);
+  await sendBookingEmails("confirmed", { ...booking, host }, { baseUrl: base, manageToken: token });
+  return json({ booking: { ...toBooking(booking), manageUrl: manageUrl(base, token) } }, 201);
 });

@@ -10,27 +10,34 @@ export interface IcsEvent {
   organizerEmail: string;
   attendeeName: string;
   attendeeEmail: string;
+  /** REQUEST adds or updates the event in calendars; CANCEL removes it. Default REQUEST. */
+  method?: "REQUEST" | "CANCEL";
+  /** Raise on every change so calendars apply updates (the reschedule count works). */
+  sequence?: number;
 }
 
 function stamp(d: Date): string {
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
+/** RFC 5545 TEXT escaping: backslash, semicolon, comma and newlines. */
 function escape(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** RFC 5545 calendar file for a single booking. */
 export function buildIcs(e: IcsEvent): string {
+  const method = e.method ?? "REQUEST";
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//SlotFlow//Scheduling//EN",
     "CALSCALE:GREGORIAN",
-    "METHOD:REQUEST",
+    `METHOD:${method}`,
     "BEGIN:VEVENT",
     `UID:${e.uid}@slotflow.app`,
     `DTSTAMP:${stamp(new Date())}`,
+    `SEQUENCE:${e.sequence ?? 0}`,
     `DTSTART:${stamp(e.start)}`,
     `DTEND:${stamp(e.end)}`,
     `SUMMARY:${escape(e.title)}`,
@@ -39,12 +46,8 @@ export function buildIcs(e: IcsEvent): string {
     e.url ? `URL:${e.url}` : "",
     `ORGANIZER;CN=${escape(e.organizerName)}:mailto:${e.organizerEmail}`,
     `ATTENDEE;CN=${escape(e.attendeeName)};RSVP=TRUE:mailto:${e.attendeeEmail}`,
-    "STATUS:CONFIRMED",
-    "BEGIN:VALARM",
-    "TRIGGER:-PT10M",
-    "ACTION:DISPLAY",
-    "DESCRIPTION:Reminder",
-    "END:VALARM",
+    method === "CANCEL" ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
+    ...(method === "CANCEL" ? [] : ["BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "END:VALARM"]),
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean);

@@ -1,5 +1,7 @@
 import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
+import { appUrl } from "@/lib/server/app-url";
+import { sendBookingEmails } from "@/lib/server/booking-emails";
 import { toBooking } from "@/lib/server/mappers";
 import { findBookingByToken } from "@/lib/server/manage-token";
 import { publicBookingContext } from "@/lib/server/public-context";
@@ -43,7 +45,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx) => {
 
 /** PATCH /api/public/manage/:token — { action: "cancel", reason? } | { action: "reschedule", startTime }. */
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
-  const { booking } = await load(ctx);
+  const { token, booking } = await load(ctx);
   const input = await parseBody(req, bookingActionSchema);
   if (!changeable(booking)) {
     throw new ApiError(409, booking.status === "CANCELLED" ? "This booking is already cancelled." : "This meeting has already started.");
@@ -54,6 +56,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
       where: { id: booking.id },
       data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: input.reason || null },
     });
+    await sendBookingEmails("cancelled", { ...row, host: booking.host }, { baseUrl: appUrl(req), actor: "invitee" });
     return json({ booking: toBooking(row) });
   }
 
@@ -74,6 +77,12 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
         rescheduleCount: { increment: 1 },
       },
     });
+  });
+  await sendBookingEmails("rescheduled", { ...row, host }, {
+    baseUrl: appUrl(req),
+    manageToken: token,
+    actor: "invitee",
+    previousStart: booking.startTimeUtc,
   });
   return json({ booking: toBooking(row) });
 });

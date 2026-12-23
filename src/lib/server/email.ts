@@ -1,4 +1,7 @@
 import "server-only";
+import { mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Resend } from "resend";
 
 /**
@@ -29,11 +32,15 @@ export async function sendEmail(msg: EmailMessage): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     if (process.env.NODE_ENV !== "production") {
+      // Keep a copy of the HTML so the design can be checked in a browser.
+      const dir = join(tmpdir(), "slotflow-emails");
+      const file = join(dir, `${Date.now()}-${msg.subject.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}.html`);
+      await mkdir(dir, { recursive: true }).then(() => writeFile(file, msg.html)).catch(() => {});
       console.info(
         `\n[email:dev] RESEND_API_KEY is not set, so this email was not sent.\n` +
           `  To: ${msg.to}\n  Subject: ${msg.subject}\n` +
           (msg.attachments?.length ? `  Attachments: ${msg.attachments.map((a) => a.filename).join(", ")}\n` : "") +
-          `\n${msg.text}\n`,
+          `  HTML preview: ${file}\n\n${msg.text}\n`,
       );
     } else {
       console.warn(`[email] RESEND_API_KEY is not set; skipped "${msg.subject}".`);
