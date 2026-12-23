@@ -15,10 +15,27 @@
       <span class="user" id="user"></span>
     </header>
 
-    <main>
+    <!-- First run: paste the token from SlotFlow → Browser Extension. -->
+    <main id="setup" class="setup" hidden>
+      <p>Paste your Browser Extension API token from <strong>Dashboard → Browser Extension</strong>.</p>
+      <form id="token-form" class="stack">
+        <label class="label" for="token">API token</label>
+        <input class="input" id="token" type="password" autocomplete="off" spellcheck="false" placeholder="sfx_…" required />
+        <button type="submit" class="btn btn-primary" id="save-token">Connect</button>
+        <button type="button" class="btn btn-secondary" id="get-token">Get a token</button>
+      </form>
+      <p class="error" id="setup-error" role="alert" hidden></p>
+    </main>
+
+    <!-- Connected: live event types. -->
+    <main id="links" hidden>
       <p class="hint" id="hint" hidden>Click an event to copy its booking link.</p>
       <ul class="list" id="event-list" aria-live="polite"></ul>
       <p class="empty" id="empty" hidden></p>
+      <div class="row">
+        <button type="button" class="link" id="refresh">Refresh</button>
+        <button type="button" class="link" id="disconnect">Remove token</button>
+      </div>
     </main>
 
     <footer class="footer">

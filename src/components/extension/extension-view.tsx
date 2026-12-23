@@ -6,12 +6,14 @@ import { PageHeader } from "@/components/dashboard/dashboard-shell";
 import { CopyButton } from "@/components/dashboard/copy-button";
 import { LogoMark } from "@/components/ui/logo";
 import { bookingUrl, formatDuration } from "@/lib/utils";
+import { ApiTokensCard } from "./api-tokens-card";
 
 const STEPS = [
   <>Open <code className="rounded bg-cream-deep px-1.5 py-0.5 text-xs">chrome://extensions</code> in Chrome.</>,
   <>Turn on <strong>Developer mode</strong> (top-right switch).</>,
   <>Click <strong>Load unpacked</strong> and choose the <code className="rounded bg-cream-deep px-1.5 py-0.5 text-xs">extension</code> folder in this repository.</>,
   <>Pin SlotFlow from the puzzle-piece menu so it stays in your toolbar.</>,
+  <>Generate a token below, open the popup and paste it once.</>,
 ];
 
 export function ExtensionView() {
@@ -36,8 +38,8 @@ export function ExtensionView() {
             ))}
           </ol>
           <p className="prose-justify mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-            The popup loads your live event types from slotflow-scheduler.vercel.app using the SlotFlow
-            sign-in already in your browser. If you&apos;re signed out, it shows a Sign in button.
+            The popup loads your live event types from slotflow-scheduler.vercel.app with your token and
+            copies booking links in one click.
           </p>
         </div>
 
@@ -65,6 +67,9 @@ export function ExtensionView() {
             </div>
           </div>
         </div>
+      </div>
+      <div className="max-w-3xl">
+        <ApiTokensCard />
       </div>
     </section>
   );

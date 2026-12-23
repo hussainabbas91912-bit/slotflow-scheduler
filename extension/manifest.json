@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SlotFlow – Booking Links",
   "short_name": "SlotFlow",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Copy your SlotFlow booking links in one click, right from the toolbar.",
   "action": {
     "default_title": "SlotFlow booking links",
@@ -21,7 +21,8 @@
     "128": "icons/icon-128.png"
   },
   "permissions": [
-    "clipboardWrite"
+    "clipboardWrite",
+    "storage"
   ],
   "host_permissions": [
     "https://slotflow-scheduler.vercel.app/*"
