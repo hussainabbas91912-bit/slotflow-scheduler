@@ -63,6 +63,7 @@ model User {
   dateOverrides      DateOverride[]
   hostedBookings     Booking[]            @relation("HostBookings")
   calendarConnection CalendarConnection[]
+  apiTokens          ApiToken[]
 
   @@index([role])
   @@index([status])
@@ -185,6 +186,10 @@ model Booking {
   locationType    LocationType  @default(GOOGLE_MEET)
   locationDetails String        @default("")
   meetingUrl      String?
+  /// SHA-256 of the invitee's manage (cancel / reschedule) token. The raw token is only in their emails.
+  manageTokenHash String?       @unique
+  /// Event created on the host's Google Calendar, if connected.
+  googleEventId   String?
   cancelReason    String?
   cancelledAt     DateTime?
   rescheduleCount Int           @default(0)
@@ -207,6 +212,11 @@ model CalendarConnection {
   syncEnabled     Boolean   @default(true)
   conflictCheck   Boolean   @default(true)
   autoMeetEnabled Boolean   @default(true)
+  /// OAuth tokens, AES-256-GCM encrypted (src/lib/server/crypto.ts). Never sent to the browser.
+  accessTokenEnc  String?   @db.Text
+  refreshTokenEnc String?   @db.Text
+  tokenExpiresAt  DateTime?
+  scope           String?
   lastSyncedAt    DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -214,4 +224,36 @@ model CalendarConnection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, provider])
+}
+
+/// One active 6-digit email verification code per address. The code itself is never stored.
+model VerificationCode {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  /// HMAC-SHA256 of the code, keyed with the server secret.
+  codeHash    String
+  expiresAt   DateTime
+  /// Wrong guesses for this code; it is discarded after 5.
+  attempts    Int      @default(0)
+  /// Codes sent since windowStart (resend rate limit).
+  sendCount   Int      @default(1)
+  windowStart DateTime @default(now())
+  /// When this code was sent.
+  createdAt   DateTime @default(now())
+}
+
+/// Personal API token for the browser extension. Only a SHA-256 hash is stored.
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  tokenHash   String    @unique
+  /// First characters of the token, shown in the dashboard to tell tokens apart.
+  tokenPrefix String
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

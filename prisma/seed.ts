@@ -26,8 +26,8 @@ async function main() {
     const passwordHash = await bcrypt.hash(password, 12);
     const admin = await db.user.upsert({
       where: { email },
-      update: { role: "ADMIN", status: "ACTIVE", passwordHash, name },
-      create: { email, name, username, passwordHash, role: "ADMIN", status: "ACTIVE", timezone: "Asia/Karachi" },
+      update: { role: "ADMIN", status: "ACTIVE", passwordHash, name, emailVerified: new Date() },
+      create: { email, name, username, passwordHash, role: "ADMIN", status: "ACTIVE", timezone: "Asia/Karachi", emailVerified: new Date() },
     });
 
     const rules = await db.availabilityRule.count({ where: { userId: admin.id } });
