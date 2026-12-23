@@ -33,4 +33,6 @@ export interface DataSource {
   loadPublicBooking(username: string, eventSlug: string): Promise<PublicBookingContext | null>;
   /** Public, unauthenticated: an invitee books a slot. */
   createBooking(input: NewBookingInput): Promise<Booking>;
+  /** Open start times (ISO) on a date in `timezone`, computed by the server. */
+  loadSlots(username: string, eventSlug: string, date: string, timezone: string, token?: string): Promise<string[]>;
 }

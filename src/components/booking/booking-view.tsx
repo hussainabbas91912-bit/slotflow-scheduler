@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { ArrowLeft, CalendarCheck, CalendarDays, CalendarPlus, Clock, Globe, Loader2, Video } from "lucide-react";
 import type { Booking, PublicBookingContext } from "@/types";
@@ -34,6 +34,10 @@ export function BookingView() {
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("pick");
   const [booking, setBooking] = useState<Booking | null>(null);
+  const loadSlots = useCallback(
+    (date: string, tz: string) => dataSource.loadSlots(params.username, params.eventSlug, date, tz),
+    [params.username, params.eventSlug],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +138,7 @@ export function BookingView() {
                   }}
                   accent={accent}
                   extraTimezones={[visitorTz]}
+                  loadSlots={loadSlots}
                 />
               </>
             )}
@@ -313,7 +318,7 @@ function Confirmation({
       </span>
       <div>
         <h2 className="text-2xl font-bold">You are scheduled</h2>
-        <p className="mt-1 text-sm text-muted">A calendar invitation has been sent to {booking.inviteeEmail}.</p>
+        <p className="mt-1 text-sm text-muted">A confirmation with a calendar invite is on its way to {booking.inviteeEmail}.</p>
       </div>
       <dl className="w-full max-w-lg space-y-3 rounded-xl border border-line p-5 text-sm">
         <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted">What</dt><dd className="font-semibold text-ink-strong">{booking.eventTitle}</dd></div>
@@ -341,6 +346,15 @@ function Confirmation({
           Book another time
         </button>
       </div>
+      {booking.manageUrl && (
+        <p className="text-sm text-muted">
+          Need to change something?{" "}
+          <a href={booking.manageUrl} className="font-semibold text-ink-strong underline decoration-2 underline-offset-4" style={{ textDecorationColor: accent }}>
+            Reschedule or cancel
+          </a>{" "}
+          (the link is also in your email).
+        </p>
+      )}
     </div>
   );
 }

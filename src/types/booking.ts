@@ -31,6 +31,8 @@ export interface Booking {
   createdAt: string;
   cancelledAt?: string;
   cancelReason?: string;
+  /** Invitee's private cancel/reschedule link. Only returned to the invitee right after booking. */
+  manageUrl?: string;
   /** Number of times this booking has been moved. */
   rescheduleCount?: number;
 }

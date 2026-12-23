@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addMonths,
   eachDayOfInterval,
@@ -13,7 +13,7 @@ import {
   subMonths,
 } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
-import { ChevronLeft, ChevronRight, Globe } from "lucide-react";
+import { ChevronLeft, ChevronRight, Globe, Loader2 } from "lucide-react";
 import type { Availability } from "@/types";
 import { getSlotsForDate, type BusyBlock, type SlotRules } from "@/lib/scheduling/slots";
 import { timezoneOptions } from "@/lib/scheduling/timezones";
@@ -34,6 +34,12 @@ interface SlotPickerProps {
   extraTimezones?: string[];
   /** Compact layout for modals: calendar above slots. */
   compact?: boolean;
+  /**
+   * Server-side slots for a date (ISO strings). When given, the chosen day shows
+   * these (they include Google Calendar busy times); the calendar highlights still
+   * come from the local estimate.
+   */
+  loadSlots?(dateKey: string, timezone: string): Promise<string[]>;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -50,6 +56,7 @@ export function SlotPicker({
   accent = "#FF922B",
   extraTimezones = [],
   compact,
+  loadSlots,
 }: SlotPickerProps) {
   const nowMs = useNow();
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -78,7 +85,24 @@ export function SlotPicker({
 
   // If the chosen day has no slots in the current timezone, show nothing selected.
   const activeKey = dateKey && (slotsByDay.get(dateKey)?.length ?? 0) > 0 ? dateKey : null;
-  const slots = activeKey ? slotsByDay.get(activeKey) ?? [] : [];
+  const localSlots = activeKey ? slotsByDay.get(activeKey) ?? [] : [];
+
+  // Server slots per "date|timezone"; "error" falls back to the local estimate.
+  const [remote, setRemote] = useState<Record<string, string[] | "error">>({});
+  const requested = useRef(new Set<string>());
+  const remoteKey = loadSlots && activeKey ? `${activeKey}|${timezone}` : null;
+  useEffect(() => {
+    if (!loadSlots || !remoteKey || requested.current.has(remoteKey)) return;
+    requested.current.add(remoteKey);
+    const [d, tz] = remoteKey.split("|");
+    loadSlots(d, tz).then(
+      (list) => setRemote((r) => ({ ...r, [remoteKey]: list })),
+      () => setRemote((r) => ({ ...r, [remoteKey]: "error" })),
+    );
+  }, [loadSlots, remoteKey]);
+  const remoteSlots = remoteKey ? remote[remoteKey] : undefined;
+  const loadingSlots = Boolean(remoteKey) && remoteSlots === undefined;
+  const slots = Array.isArray(remoteSlots) ? remoteSlots.map((iso) => new Date(iso)) : localSlots;
   const canGoBack = startOfMonth(new Date(`${todayKey}T12:00:00`)) < month;
   const tzList = timezoneOptions([timezone, ...extraTimezones]);
 
@@ -155,6 +179,10 @@ export function SlotPicker({
         </p>
         {!activeKey ? (
           <p className="mt-2 text-sm text-muted">Days with open times are highlighted.</p>
+        ) : loadingSlots ? (
+          <p className="mt-3 flex items-center gap-2 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> Checking open times…</p>
+        ) : slots.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No open times left on this day. Please pick another date.</p>
         ) : (
           <ul className={cn("mt-3 grid grid-cols-2 gap-2 overflow-y-auto pr-1", compact ? "max-h-56 sm:grid-cols-3" : "md:max-h-[26rem] md:grid-cols-1")}>
             {slots.map((slot) => {

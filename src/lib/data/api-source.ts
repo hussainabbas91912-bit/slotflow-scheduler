@@ -12,7 +12,7 @@ export class ApiClientError extends Error {
   }
 }
 
-async function request<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+export async function request<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: { ...(init?.json !== undefined ? { "content-type": "application/json" } : {}), ...init?.headers },
@@ -75,4 +75,8 @@ export const apiSource: DataSource = {
     }
   },
   createBooking: async (input) => (await request<{ booking: Booking }>("/api/public/bookings", { method: "POST", json: input })).booking,
+  async loadSlots(username, eventSlug, date, timezone, token) {
+    const q = new URLSearchParams({ username, eventSlug, date, timezone, ...(token ? { token } : {}) });
+    return (await request<{ slots: string[] }>(`/api/public/availability?${q}`)).slots;
+  },
 };

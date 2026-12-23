@@ -1,14 +1,18 @@
 import { db } from "@/lib/server/db";
 import { ApiError, handle, json, parseBody } from "@/lib/server/api";
+import { appUrl } from "@/lib/server/app-url";
 import { toBooking } from "@/lib/server/mappers";
+import { manageUrl, newManageToken } from "@/lib/server/manage-token";
 import { publicBookingSchema } from "@/lib/server/schemas";
-import { assertSlotAvailable, placeholderMeetLink, withSlotLock } from "@/lib/server/scheduling";
+import { assertSlotAvailable, eventRules, externalBusyAround, fallbackMeetingUrl, withSlotLock } from "@/lib/server/scheduling";
 import type { IntakeQuestion } from "@/types";
 
 /**
- * POST /api/public/bookings — an invitee books a slot. The slot is re-validated
- * on the server inside a serializable transaction, so a stale page or two
- * simultaneous visitors cannot double-book the host.
+ * POST /api/public/bookings — an invitee books a slot.
+ * The slot is re-checked inside a SERIALIZABLE transaction right before the insert,
+ * so a stale page or two simultaneous visitors cannot double-book the host
+ * (the losing transaction gets a 409). The response includes the invitee's
+ * private manage link for cancelling or rescheduling.
  */
 export const POST = handle(async (req: Request) => {
   const input = await parseBody(req, publicBookingSchema);
@@ -27,16 +31,12 @@ export const POST = handle(async (req: Request) => {
     .map(({ q, a }) => ({ questionId: q.id, question: q.label, answer: a }));
 
   const start = new Date(input.startTime);
-  const connection = await db.calendarConnection.findUnique({ where: { userId_provider: { userId: host.id, provider: "google" } } });
-  const wantsMeet = eventType.locationType === "GOOGLE_MEET";
+  // Calendar busy times are fetched before the transaction (no network calls while it holds locks).
+  const calendarBusy = await externalBusyAround(host.id, start);
+  const { token, hash } = newManageToken();
 
   const booking = await withSlotLock(async (tx) => {
-    await assertSlotAvailable(
-      tx,
-      host,
-      { durationMinutes: eventType.durationMinutes, bufferBeforeMinutes: eventType.bufferBefore, bufferAfterMinutes: eventType.bufferAfter },
-      start,
-    );
+    await assertSlotAvailable(tx, host, eventRules(eventType), start, undefined, calendarBusy);
     return tx.booking.create({
       data: {
         eventTypeId: eventType.id,
@@ -51,10 +51,11 @@ export const POST = handle(async (req: Request) => {
         intakeAnswers: answers,
         locationType: eventType.locationType,
         locationDetails: eventType.locationDetails,
-        // TODO(part-2): create the real Meet link via Google Calendar conferenceData.
-        meetingUrl: wantsMeet ? (connection?.isConnected && connection.autoMeetEnabled ? placeholderMeetLink() : null) : null,
+        meetingUrl: fallbackMeetingUrl(eventType),
+        manageTokenHash: hash,
       },
     });
   });
-  return json({ booking: toBooking(booking) }, 201);
+
+  return json({ booking: { ...toBooking(booking), manageUrl: manageUrl(appUrl(req), token) } }, 201);
 });

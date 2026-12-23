@@ -5,6 +5,7 @@ import { db } from "./db";
 export const RESERVED_USERNAMES = new Set([
   "admin", "api", "dashboard", "login", "signup", "logout", "settings", "extension",
   "403", "404", "_next", "static", "public", "help", "support", "about", "pricing",
+  "booking", "verify-email",
 ]);
 
 export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
