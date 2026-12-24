@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { ArrowLeft, CalendarCheck, CalendarDays, CalendarPlus, Clock, Globe, Loader2, Video } from "lucide-react";
@@ -14,6 +14,7 @@ import { LogoMark } from "@/components/ui/logo";
 import { LocationIcon, locationLabel } from "@/components/event-types/location";
 import { formatDuration, readableTextOn } from "@/lib/utils";
 import { SlotPicker } from "./slot-picker";
+import { EmbedFrame, postToParent } from "./embed-frame";
 
 type Step = "pick" | "details" | "confirmed";
 
@@ -26,7 +27,23 @@ function formatRange(startIso: string, durationMinutes: number, tz: string) {
   };
 }
 
+/**
+ * Public booking page. With ?embed=1 (used by public/embed.js and iframe
+ * snippets) it drops the page chrome, keeps the background transparent and
+ * reports its height and bookings to the embedding site.
+ */
 export function BookingView() {
+  const embed = useSearchParams().get("embed") === "1";
+  return embed ? (
+    <EmbedFrame>
+      <BookingPage embed />
+    </EmbedFrame>
+  ) : (
+    <BookingPage embed={false} />
+  );
+}
+
+function BookingPage({ embed }: { embed: boolean }) {
   const params = useParams<{ username: string; eventSlug: string }>();
   const [ctx, setCtx] = useState<PublicBookingContext | null | "loading">("loading");
   const [visitorTz] = useState(detectTimezone);
@@ -66,7 +83,7 @@ export function BookingView() {
         <p className="text-sm text-muted">
           The event type may have been turned off, the account may be unavailable, or the link has a typo.
         </p>
-        <Link href="/" className="btn btn-primary">Go to SlotFlow</Link>
+        <Link href="/" className="btn btn-primary" target={embed ? "_blank" : undefined}>Go to SlotFlow</Link>
       </div>
     );
   }
@@ -78,7 +95,7 @@ export function BookingView() {
   const chosen = selected ? formatRange(selected, eventType.durationMinutes, timezone) : null;
 
   return (
-    <div className="flex flex-1 flex-col items-center px-3 py-6 sm:px-6 sm:py-12" style={style}>
+    <div className={embed ? "flex flex-col items-center p-1" : "flex flex-1 flex-col items-center px-3 py-6 sm:px-6 sm:py-12"} style={style}>
       <div className="card w-full max-w-5xl overflow-hidden">
         <div className="grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           {/* Left: host + event details */}
@@ -135,6 +152,7 @@ export function BookingView() {
                   onSelect={(iso) => {
                     setSelected(iso);
                     setStep("details");
+                    postToParent({ type: "slotflow:time_selected", startTime: iso });
                   }}
                   accent={accent}
                   extraTimezones={[visitorTz]}
@@ -152,17 +170,25 @@ export function BookingView() {
                 onBooked={(b) => {
                   setBooking(b);
                   setStep("confirmed");
+                  postToParent({
+                    type: "slotflow:event_scheduled",
+                    booking: { id: b.id, eventTitle: b.eventTitle, startTime: b.startTime, endTime: b.endTime, timezone: b.inviteeTimezone },
+                  });
                 }}
               />
             )}
 
             {step === "confirmed" && booking && (
-              <Confirmation ctx={ctx} booking={booking} accent={accent} onAccent={onAccent} />
+              <Confirmation ctx={ctx} booking={booking} accent={accent} onAccent={onAccent} embed={embed} />
             )}
           </section>
         </div>
       </div>
-      <Link href="/" className="mt-6 inline-flex items-center gap-2 text-xs font-medium text-muted hover:text-ink">
+      <Link
+        href="/"
+        target={embed ? "_blank" : undefined}
+        className={`${embed ? "mt-3" : "mt-6"} inline-flex items-center gap-2 text-xs font-medium text-muted hover:text-ink`}
+      >
         <LogoMark className="size-5" /> Powered by SlotFlow
       </Link>
     </div>
@@ -281,11 +307,13 @@ function Confirmation({
   booking,
   accent,
   onAccent,
+  embed,
 }: {
   ctx: PublicBookingContext;
   booking: Booking;
   accent: string;
   onAccent: string;
+  embed: boolean;
 }) {
   const when = formatRange(booking.startTime, booking.durationMinutes, booking.inviteeTimezone);
   const location = booking.meetingUrl ?? locationLabel(booking.locationKind, booking.locationDetails);
@@ -349,7 +377,12 @@ function Confirmation({
       {booking.manageUrl && (
         <p className="text-sm text-muted">
           Need to change something?{" "}
-          <a href={booking.manageUrl} className="font-semibold text-ink-strong underline decoration-2 underline-offset-4" style={{ textDecorationColor: accent }}>
+          <a
+            href={booking.manageUrl}
+            // The manage page refuses to load in a frame, so open it in a new tab.
+            target={embed ? "_blank" : undefined}
+            rel={embed ? "noopener" : undefined}
+            className="font-semibold text-ink-strong underline decoration-2 underline-offset-4" style={{ textDecorationColor: accent }}>
             Reschedule or cancel
           </a>{" "}
           (the link is also in your email).

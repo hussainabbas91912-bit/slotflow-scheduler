@@ -23,6 +23,7 @@ Setting it up for production is covered in [Production setup](#production-setup)
 | Dashboard shell | `/dashboard` | Signed-in users only. Sidebar, mobile drawer, summary bar, working **Sign out**, Admin link for admins |
 | Event types | `/dashboard/event-types` | Unlimited event types; create/edit slide-over (title, slug, duration, description, buffers, Google Meet with an optional fallback link, or a location); copy link; active toggle; delete |
 | Public booking page | `/[username]/[eventSlug]` | Two columns on desktop, stacked on mobile; month calendar; timezone dropdown; open times come from the server (weekly hours, overrides, buffers, confirmed bookings and busy Google Calendar events); intake form; confirmation with **Add to Calendar** and a personal manage link |
+| Embed on any website | `/embed.js`, `?embed=1` | An **Embed** button on each event type gives copy-paste code for an inline widget, a popup button, a popup link or a plain iframe (see [Embedding](#embedding-booking-pages-on-other-websites)) |
 | Manage a booking | `/booking/<token>` | The invitee's private link (in their email): reschedule to another open time or cancel, until the meeting starts |
 | Scheduled events | `/dashboard/bookings` | Upcoming / Past / Cancelled tabs; host and invitee timezones; join link; **Reschedule** and **Cancel** (both people are emailed and the calendar event follows) |
 | Availability | `/dashboard/availability` | Mon–Sun grid with per-day toggle and multiple time ranges; date overrides (unavailable or custom hours); host timezone |
@@ -169,6 +170,30 @@ Emails are sent while the request runs, so they finish before the response. A fa
 
 The popup calls `GET /api/extension/event-types` on <https://slotflow-scheduler.vercel.app> with the token. For another host, change `SLOTFLOW_URL` in `extension/popup.js` and `host_permissions` in `extension/manifest.json`.
 
+### Embedding booking pages on other websites
+
+In the dashboard, open **Event Types** and click the `</>` button on an event type. Pick a style and copy the code:
+
+| Style | What the visitor sees |
+| --- | --- |
+| Inline | The booking page inside a section of the site. The iframe grows to fit its content, so there is no inner scrollbar |
+| Popup button | A floating "Book …" button in the corner that opens the booking page in a popup |
+| Popup link | Any link or button with `data-slotflow-popup` opens the popup |
+| Plain iframe | A fixed-height `<iframe>` for site builders that don't allow scripts |
+
+`/embed.js` exposes `SlotFlow.initInlineWidget({ parentElement, url, minHeight })`, `SlotFlow.initPopupWidget({ url })`, `SlotFlow.initBadgeWidget({ url, text, color, textColor })` and `SlotFlow.closePopupWidget()`. The popup closes with Esc, the close button or a click outside, and below 360 px wide it opens the page in a new tab instead.
+
+A booking page opened with `?embed=1` drops the page padding, uses a transparent background and opens its own links in a new tab. It sends these messages to the parent page, and `embed.js` re-dispatches them as events on `window`:
+
+```js
+window.addEventListener("slotflow:event_scheduled", (e) => {
+  // e.detail.booking = { id, eventTitle, startTime, endTime, timezone }
+});
+// also: slotflow:page_ready, slotflow:time_selected ({ startTime })
+```
+
+The messages carry no names or email addresses, because any page can embed a booking page.
+
 ## Project structure
 
 ```
@@ -221,6 +246,7 @@ extension/                      Manifest V3 popup (plain HTML/CSS/JS, no build s
 - **Secret links and tokens:** invitee manage links and extension tokens have 192–256 random bits and only their SHA-256 is stored. A manage link is replaced when the host reschedules. Extension tokens can only read active event types and can be revoked.
 - **Google tokens:** encrypted at rest with AES-256-GCM. The OAuth `state` is checked against an httpOnly cookie.
 - **Emails:** every user-supplied value is HTML-escaped; links must be `https`.
+- **Framing (clickjacking):** `next.config.ts` sends `Content-Security-Policy: frame-ancestors 'none'` on every route, so no other site can load the login, dashboard, admin, manage-link or API pages in a frame. Only public booking pages (`/{username}/{slug}`) send `frame-ancestors *`. Add any new top-level app route to the reserved list there and in `public/embed.js`. Every response also sends `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
 
 ### API routes
 
@@ -294,7 +320,7 @@ Long descriptive paragraphs use `.prose-justify`; labels, lists and forms stay l
 
 ## Roadmap
 
-Done: database and migrations, real auth with RBAC and email verification, Google sign-in, admin area, race-safe public booking engine, invitee manage links, booking emails with `.ics`, Google Calendar sync with Meet links, and the token-based Chrome extension.
+Done: database and migrations, real auth with RBAC and email verification, Google sign-in, admin area, race-safe public booking engine, invitee manage links, booking emails with `.ics`, Google Calendar sync with Meet links, the token-based Chrome extension, and website embeds (inline, popup and badge) with clickjacking protection.
 
 Next:
 

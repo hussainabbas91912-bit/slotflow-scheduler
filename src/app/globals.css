@@ -169,3 +169,9 @@
     color: var(--color-ink);
   }
 }
+
+/* Booking page embedded in another site (?embed=1): blend into the host page. */
+html.sf-embed,
+html.sf-embed body {
+  background: transparent;
+}

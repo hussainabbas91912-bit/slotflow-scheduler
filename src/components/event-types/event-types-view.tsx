@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarPlus, Clock, ExternalLink, Pencil, Plus, Timer, Trash2 } from "lucide-react";
+import { CalendarPlus, Clock, Code2, ExternalLink, Pencil, Plus, Timer, Trash2 } from "lucide-react";
 import type { EventType } from "@/types";
 import { useStore } from "@/lib/store/store-provider";
 import { PageHeader } from "@/components/dashboard/dashboard-shell";
@@ -12,12 +12,14 @@ import { Modal } from "@/components/ui/modal";
 import { bookingUrl, cn, formatDuration } from "@/lib/utils";
 import { EventTypeForm } from "./event-type-form";
 import { LocationIcon, locationLabel } from "./location";
+import { EmbedCodeModal } from "./embed-code-modal";
 
 export function EventTypesView() {
   const { data, createEventType, updateEventType, deleteEventType } = useStore();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventType | null>(null);
   const [deleting, setDeleting] = useState<EventType | null>(null);
+  const [embedding, setEmbedding] = useState<EventType | null>(null);
   const username = data.profile.username;
 
   function openCreate() {
@@ -89,6 +91,9 @@ export function EventTypesView() {
                   <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-4 mt-5">
                     <CopyButton text={url} />
                     <div className="flex gap-1">
+                      <button type="button" className="btn btn-ghost p-2" aria-label={`Embed ${et.title} on a website`} title="Add to website" onClick={() => setEmbedding(et)}>
+                        <Code2 className="size-4" />
+                      </button>
                       <button type="button" className="btn btn-ghost p-2" aria-label={`Edit ${et.title}`} onClick={() => openEdit(et)}>
                         <Pencil className="size-4" />
                       </button>
@@ -103,6 +108,13 @@ export function EventTypesView() {
           })}
         </ul>
       )}
+
+      <EmbedCodeModal
+        eventType={embedding}
+        username={username}
+        accentColor={data.branding.accentColor}
+        onClose={() => setEmbedding(null)}
+      />
 
       <EventTypeForm
         open={formOpen}
